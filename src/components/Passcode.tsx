@@ -8,7 +8,7 @@ const LENGTH = 4
  * and Backspace work too. Calls `onComplete` once four digits are entered; it
  * returns `false` to shake and clear the dots.
  */
-export function Passcode({ onComplete, error, disabled }: { onComplete: (code: string) => boolean; error?: string; disabled?: boolean }) {
+export function Passcode({ onComplete, error, disabled }: { onComplete: (code: string) => boolean | Promise<boolean>; error?: string; disabled?: boolean }) {
   const [code, setCode] = useState('')
   const [shake, setShake] = useState(false)
 
@@ -20,14 +20,20 @@ export function Passcode({ onComplete, error, disabled }: { onComplete: (code: s
 
   useEffect(() => {
     if (code.length !== LENGTH) return
-    const t = window.setTimeout(() => {
-      if (!onComplete(code)) {
+    let cancelled = false
+    const t = window.setTimeout(async () => {
+      const ok = await onComplete(code)
+      if (cancelled) return
+      if (!ok) {
         setShake(true)
         window.setTimeout(() => setShake(false), 450)
       }
       setCode('')
     }, 140)
-    return () => window.clearTimeout(t)
+    return () => {
+      cancelled = true
+      window.clearTimeout(t)
+    }
   }, [code, onComplete])
 
   useEffect(() => {

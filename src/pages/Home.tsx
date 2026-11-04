@@ -1,13 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, ArrowLeftRight, Info, Send } from 'lucide-react'
+import { ArrowLeftRight, Dices, Info, LineChart, Send } from 'lucide-react'
 import { useBank } from '../store/BankContext'
 import { useAuth } from '../auth/AuthContext'
 import { convert, money, SPEND_CATEGORIES } from '../lib/format'
 import { CurrencyBadge, ICONS, IconWell } from '../components/icons'
 import { BigBalance, Money, Modal, Progress, Section, Avatar } from '../components/ui'
 import { TransactionList } from '../components/Transactions'
-import { AddMoneyModal, DetailsModal, ExchangeModal, VaultModal } from '../components/Flows'
+import { DetailsModal, ExchangeModal, VaultModal } from '../components/Flows'
+import { UitkeringCard } from '../components/Uitkering'
+import { useMarket } from '../store/Market'
 import { BankCard } from '../components/BankCard'
 import { useToast } from '../components/Toast'
 import type { IconKey, Vault } from '../data/types'
@@ -18,7 +20,8 @@ export default function HomePage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [index, setIndex] = useState(0)
-  const [modal, setModal] = useState<'add' | 'exchange' | 'details' | 'vault-new' | null>(null)
+  const [modal, setModal] = useState<'exchange' | 'details' | 'vault-new' | null>(null)
+  const { portfolio } = useMarket()
   const [vault, setVault] = useState<Vault | null>(null)
   const account = state.accounts[index]
 
@@ -62,13 +65,15 @@ export default function HomePage() {
             <div className="hero-main">
               <div className="hero-top">
                 <span className="hero-date">{today}</span>
-                <div className="segmented" role="tablist" aria-label="Accounts">
-                  {state.accounts.map((a, i) => (
-                    <button key={a.id} type="button" role="tab" aria-selected={i === index} className={i === index ? 'active' : ''} onClick={() => setIndex(i)}>
-                      {a.currency}
-                    </button>
-                  ))}
-                </div>
+                {state.accounts.length > 1 && (
+                  <div className="segmented" role="tablist" aria-label="Accounts">
+                    {state.accounts.map((a, i) => (
+                      <button key={a.id} type="button" role="tab" aria-selected={i === index} className={i === index ? 'active' : ''} onClick={() => setIndex(i)}>
+                        {a.currency}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="hero-balance">
                 <span className="hero-label">
@@ -81,8 +86,12 @@ export default function HomePage() {
                 </span>
               </div>
               <div className="quick-actions">
-                <QuickAction primary icon={<Plus size={18} />} label="Add money" onClick={() => setModal('add')} />
-                <QuickAction icon={<ArrowLeftRight size={18} />} label="Exchange" onClick={() => setModal('exchange')} />
+                <QuickAction primary icon={<Dices size={18} />} label="Casino" onClick={() => navigate('/casino')} />
+                {state.accounts.length > 1 ? (
+                  <QuickAction icon={<ArrowLeftRight size={18} />} label="Exchange" onClick={() => setModal('exchange')} />
+                ) : (
+                  <QuickAction icon={<LineChart size={18} />} label="Markets" onClick={() => navigate('/markets')} />
+                )}
                 <QuickAction icon={<Send size={18} />} label="Send" onClick={() => navigate('/payments')} />
                 <QuickAction icon={<Info size={18} />} label="Details" onClick={() => setModal('details')} />
               </div>
@@ -102,14 +111,18 @@ export default function HomePage() {
               </Link>
             }
           >
-            {accountTx.length ? <TransactionList items={accountTx} limit={8} /> : <p className="muted">No transactions yet.</p>}
+            {accountTx.length ? <TransactionList items={accountTx} limit={8} /> : <p className="muted">No transactions yet</p>}
           </Section>
         </div>
 
         <div className="col side">
+          <Section>
+            <UitkeringCard />
+          </Section>
+
           <Section title="Total wealth">
             <div className="wealth">
-              <Money amount={totalEur + state.vaults.reduce((s, v) => s + v.saved, 0) + state.holdings.reduce((s, h) => s + h.quantity * h.price, 0)} className="wealth-total" />
+              <Money amount={totalEur + state.vaults.reduce((s, v) => s + v.saved, 0) + portfolio.value} className="wealth-total" />
               <ul className="wealth-list">
                 <li>
                   <span>Accounts</span>
@@ -121,9 +134,10 @@ export default function HomePage() {
                 </li>
                 <li>
                   <span>Investments</span>
-                  <Money amount={state.holdings.reduce((s, h) => s + h.quantity * h.price, 0)} />
+                  <Money amount={portfolio.value} />
                 </li>
               </ul>
+              {state.accounts.length > 1 && (
               <div className="account-chips">
                 {state.accounts.map((a, i) => (
                   <button key={a.id} type="button" className={`account-chip ${i === index ? 'active' : ''}`} onClick={() => setIndex(i)} aria-pressed={i === index}>
@@ -136,6 +150,7 @@ export default function HomePage() {
                   </button>
                 ))}
               </div>
+              )}
             </div>
           </Section>
 
@@ -203,6 +218,7 @@ export default function HomePage() {
               </button>
             }
           >
+            {state.vaults.length === 0 && <p className="muted">Set money aside for a goal. Create your first vault</p>}
             <ul className="vault-list">
               {state.vaults.map((v) => (
                 <li key={v.id}>
@@ -233,6 +249,7 @@ export default function HomePage() {
             }
           >
             <Money amount={month.total} className="wealth-total" />
+            {month.top.length === 0 && <p className="muted small">Nothing spent on shopping, food or bills yet this month</p>}
             <ul className="rank-list">
               {month.top.map((c) => (
                 <li key={c.id}>
@@ -248,7 +265,6 @@ export default function HomePage() {
         </div>
       </div>
 
-      <AddMoneyModal open={modal === 'add'} onClose={() => setModal(null)} accountId={account.id} />
       <ExchangeModal open={modal === 'exchange'} onClose={() => setModal(null)} fromId={account.id} />
       <DetailsModal open={modal === 'details'} onClose={() => setModal(null)} accountId={account.id} />
       <NewVaultModal open={modal === 'vault-new'} onClose={() => setModal(null)} />

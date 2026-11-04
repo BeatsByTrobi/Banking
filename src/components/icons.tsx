@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BedDouble, Bike, BookOpen, Briefcase, CarFront, CarTaxiFront, Clapperboard, Coffee, Coins, CupSoda, Disc3,
+  ArrowLeftRight, CircleDot, Cherry, HandCoins, Spade, Wallet, BedDouble, Bike, BookOpen, Briefcase, CarFront, CarTaxiFront, Clapperboard, Coffee, Coins, CupSoda, Disc3,
   Dumbbell, Gamepad2, Gift, GraduationCap, Headphones, House, Laptop, Music, PiggyBank, Pizza, Plane, Plus, Shirt,
   ShoppingBasket, ShoppingCart, Target, TrainFront, TreePalm, TrendingUp, Tv, Umbrella, User, UtensilsCrossed, Wifi, Zap,
   type LucideIcon,
@@ -13,7 +13,7 @@ export const ICONS: Record<IconKey, LucideIcon> = {
   wifi: Wifi, tv: Tv, music: Music, dumbbell: Dumbbell, home: House, briefcase: Briefcase, plane: Plane, bed: BedDouble,
   bike: Bike, cup: CupSoda, disc: Disc3, plus: Plus, exchange: ArrowLeftRight, trend: TrendingUp, coin: Coins, user: User,
   palm: TreePalm, umbrella: Umbrella, laptop: Laptop, target: Target, car: CarFront, graduation: GraduationCap, gift: Gift,
-  piggy: PiggyBank,
+  piggy: PiggyBank, benefit: HandCoins, spade: Spade, cherry: Cherry, roulette: CircleDot, wallet: Wallet,
 }
 
 /** A line icon in a neutral round well — used for merchants, vaults and scheduled payments. */

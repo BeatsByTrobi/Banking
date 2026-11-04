@@ -1,83 +1,87 @@
-# Lumo: a demo bank (UI/UX showcase)
+# Lumo: a pretend bank you can play
 
-A login-protected banking dashboard built purely to **demonstrate how a modern
-neobank app looks and feels**. Lumo is a fictional bank. It holds no real money,
-connects to no bank and makes no payments. Every balance, card, contact, merchant
-and asset is made up.
+A banking app with **pretend money only**. Sign up, start with €1,000, collect a
+daily **Uitkering**, play blackjack, slots and roulette, and invest in **real
+stocks at live market prices**. It's built as a UI/UX showcase and for fun.
+Nothing can be bought, deposited or cashed out.
 
-> ⚠️ Never enter real banking credentials. The only login that works is the demo
-> account below, and nothing you type ever leaves your browser.
+> ⚠️ Lumo is not a bank and holds no real money. Accounts live only in your browser.
+> Never enter real banking details or a real PIN.
 
-## Demo login
+## How the game works
+
+| | |
+| --- | --- |
+| **Starting balance** | Every new player gets one euro account with €1,000 and a debit card. There is no sample data and no other currencies. |
+| **Uitkering** | €100 is paid into your account every day, on your first visit after local midnight. Missed days are back-paid, up to 7 days. |
+| **Casino** | Blackjack (pays 3:2, dealer stands on 17, double down), slots (3 reels, about 96% return), and European roulette (single zero; numbers, colours, odd/even, low/high, dozens). |
+| **Markets** | Real stocks and ETFs from any exchange Yahoo Finance covers. Prices refresh every 15 seconds, and you can buy fractional shares with your euros at the live price and live exchange rate. |
+| **No top-ups** | You can't add money. You earn it from the Uitkering and your winnings. |
+
+Randomness comes from `crypto.getRandomValues`. A casino stake leaves your balance
+when the round starts, so reloading mid-hand can't dodge a loss.
+
+## Demo account
+
+The demo account keeps all the sample data: multi-currency accounts, a transaction
+history, contacts, vaults and a few real-stock positions.
 
 | Field    | Value              |
 | -------- | ------------------ |
 | Email    | `demo@example.com` |
 | Passcode | `1234`             |
 
-On the login screen, the **Use demo** button fills these in for you.
-
-## Features
-
-- **Login and session protection.** An email step is followed by a 4-digit passcode
-  keypad. All app routes are guarded and redirect to `/login`. After 5 wrong attempts
-  the passcode is blocked for 30 s. The app auto-locks after inactivity (you can
-  change the timeout) and has a lock screen and a log-out option.
-- **Home.** Shows a gradient balance hero with an account switcher (EUR / USD / GBP)
-  and quick actions (Add money, Exchange, Send, Details). It also lists recent
-  transactions grouped by day, total wealth, money requests, cards, savings vaults
-  and this month's spending.
-- **Transactions.** Search plus filters by account, category and direction. Each
-  transaction opens a detail sheet.
-- **Payments.** Favourites, contacts, send and request flows (amount → review →
-  success), open requests, scheduled payments and adding a new contact.
-- **Cards.** Physical and virtual cards. You can freeze or unfreeze a card. Revealing
-  the card number needs the passcode, and the number hides again after 30 s. You can
-  also set a monthly spending limit, change security toggles, and create or
-  terminate virtual cards.
-- **Analytics.** Monthly spending bars (click a bar to pick a month), a category
-  donut with a legend, a budget tracker and a breakdown table.
-- **Invest.** A portfolio chart with a 1W–1Y range and a hover crosshair. You can buy
-  and sell fictional stocks and crypto with demo money.
-- **Profile.** Dark, light or auto theme, hiding balances, auto-lock, notification
-  toggles, resetting the demo data and logging out.
-- Responsive layout: a sidebar on desktop, and a bottom tab bar with bottom-sheet
-  modals on mobile.
-
-All changes, such as payments, exchanges and trades, update balances and history
-right away. They are saved in `localStorage`, so the demo survives a reload. To start
-over, use **Profile → Reset demo data**.
-
-## Tech
-
-React 19, TypeScript, Vite and React Router (hash routing, so it works on any static
-host), plus `lucide-react` icons. The charts are hand-built SVG. There is no backend.
-
 ## Run it
+
+Live prices need the small server in this repo, because browsers can't call Yahoo
+Finance directly.
 
 ```bash
 npm install
-npm run dev       # http://localhost:5173
-npm run build     # static site in dist/
-npm run preview   # serve the production build
+npm run dev              # http://localhost:5173, with live prices
+npm run build && npm start   # production server on PORT (default 3000)
 ```
 
-`dist/` can be deployed to any static host (GitHub Pages, Netlify, Vercel…).
+`npm start` serves `dist/` and the market proxy from one Node process
+(`server/index.mjs`), so any Node host works (Render, Railway, Fly, a VPS…). On a
+purely static host the whole app still works except live prices. To use your own
+proxy instead, set `VITE_MARKET_PROXY` to its URL at build time.
 
-## Project layout
+The proxy (`server/market-proxy.mjs`) forwards only three read-only Yahoo Finance
+endpoints (quotes, charts and symbol search). It also shares identical requests
+for a few seconds, so many players don't multiply upstream calls.
+
+## Accounts and data
+
+- Sign-up is local to the browser. Passcodes are stored as salted SHA-256 hashes,
+  and balances and history live in `localStorage` under each player's own key.
+- This is fine for a game, but it is not real security. Accounts don't sync between
+  devices, and there's no shared leaderboard. Those would need a real backend.
+- The demo account can reset its data. Regular players can delete their account
+  from Profile.
+
+## Tech
+
+React 19, TypeScript, Vite and React Router, with `lucide-react` icons and
+hand-built SVG charts. The design follows the
+[unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky
+([@heydamir](https://x.com/heydamir)) (CC BY 4.0). `unslop-story/` holds the
+before-and-after video of the redesign.
 
 ```
+server/      market proxy + production server
 src/
-  auth/        demo-only auth context, route guard, lock screen
-  store/       bank state (actions + persistence), user preferences
-  data/        types and the deterministic demo data generator
-  components/  layout, charts, card visual, flows (modals), shared UI
-  pages/       Login, Home, Transactions, Payments, Cards, Analytics, Invest, Profile
-  styles.css   design tokens (light/dark) and all styling
+  auth/        local accounts, sign-up, route guard, lock screen
+  store/       per-player bank state, live market feed, preferences
+  lib/         formatting, casino rules, market API
+  data/        types, demo data, fresh-player state
+  components/  layout, charts, card, flows, shared UI
+  pages/       Home, Payments, Cards, Casino, Markets, Analytics, Profile, Login
 ```
 
 ## Disclaimer
 
-This project is for design and educational purposes only. It is not a financial
-product and is not affiliated with, endorsed by or modelled on the branding of any
-real bank or fintech company.
+For entertainment and design purposes only. It is not a financial product,
+gambling service or investment advice. No real money is involved at any point.
+Market data comes from Yahoo Finance, may be delayed, and is used here for a
+non-commercial game.

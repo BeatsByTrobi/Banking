@@ -103,4 +103,19 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   exchange: 'Exchange',
   invest: 'Investments',
   savings: 'Savings',
+  casino: 'Casino',
+}
+
+/** Local calendar date as YYYY-MM-DD. */
+export function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Whole calendar days between two YYYY-MM-DD dates. */
+export function daysBetween(from: string, to: string) {
+  const [a, b] = [from, to].map((x) => {
+    const [y, m, d] = x.split('-').map(Number)
+    return Date.UTC(y, m - 1, d)
+  })
+  return Math.round((b - a) / 86_400_000)
 }

@@ -1,21 +1,35 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createSeedState, STATE_VERSION } from '../data/seed'
-import type { BankState, CardDesign, CardSettings, Currency, IconKey, Transaction } from '../data/types'
-import { convert, money, uid } from '../lib/format'
+import { STATE_VERSION } from '../data/seed'
+import { useToast } from '../components/Toast'
+import type { BankState, CardDesign, CardSettings, CasinoGame, Currency, Holding, IconKey, Transaction } from '../data/types'
+import { convert, daysBetween, localDate, money, uid } from '../lib/format'
 
-const STORAGE_KEY = 'lumo-demo-bank-state'
+export const UITKERING = 100
+const MAX_BACKPAY_DAYS = 7
+const GAME_LABEL: Record<CasinoGame, string> = { blackjack: 'Blackjack', slots: 'Slots', roulette: 'Roulette' }
+const GAME_ICON: Record<CasinoGame, IconKey> = { blackjack: 'spade', slots: 'cherry', roulette: 'roulette' }
 
-function load(): BankState {
+export const storageKey = (userId: string) => `lumo-bank:${userId}`
+
+function load(userId: string, fresh: () => BankState): BankState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey(userId))
     if (raw) {
       const parsed = JSON.parse(raw) as BankState
-      if (parsed.version === STATE_VERSION) return parsed
+      if (parsed.version === STATE_VERSION) return forfeitOpenBet(parsed)
     }
   } catch {
-    /* storage unavailable or corrupt — fall back to fresh demo data */
+    /* storage unavailable or corrupt — start from the initial state */
   }
-  return createSeedState()
+  return fresh()
+}
+
+/** A blackjack hand abandoned mid-play (page closed) loses its stake. */
+function forfeitOpenBet(s: BankState): BankState {
+  if (!s.activeBet) return s
+  const { game, amount } = s.activeBet
+  const next = { ...s, activeBet: undefined }
+  return addTx(next, { accountId: 'acc-eur', title: GAME_LABEL[game], subtitle: 'Hand abandoned', amount: -amount, currency: 'EUR', category: 'casino', icon: GAME_ICON[game] })
 }
 
 export class DemoError extends Error {}
@@ -52,19 +66,19 @@ function requireFunds(s: BankState, id: string, amount: number) {
   return a
 }
 
-function useBankStore() {
-  const [state, setState] = useState<BankState>(load)
+function useBankStore(userId: string, fresh: () => BankState) {
+  const [state, setState] = useState<BankState>(() => load(userId, fresh))
   // A ref mirrors the latest state so actions can validate synchronously and
   // throw a DemoError the calling UI can show as a friendly message.
   const ref = useRef(state)
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      localStorage.setItem(storageKey(userId), JSON.stringify(state))
     } catch {
       /* ignore quota / private-mode errors; the demo still works in memory */
     }
-  }, [state])
+  }, [state, userId])
 
   const run = useCallback((fn: (s: BankState) => BankState) => {
     const next = fn(ref.current)
@@ -74,16 +88,41 @@ function useBankStore() {
 
   const actions = useMemo(
     () => ({
-      reset: () => run(() => createSeedState()),
+      reset: () => run(() => fresh()),
 
-      addMoney(accountId: string, amount: number) {
+      /** Pays the daily Uitkering for every day since the last payout (up to a week back). Returns the amount paid. */
+      payUitkering() {
+        let paid = 0
+        const today = localDate()
+        if (ref.current.lastUitkering >= today) return 0
         run((s) => {
-          if (!(amount > 0)) throw new DemoError('Enter an amount greater than zero')
-          if (amount > 10000) throw new DemoError('Demo top-ups are limited to 10,000 per transaction')
-          const a = account(s, accountId)
-          let next = adjust(s, accountId, amount)
-          next = addTx(next, { accountId, title: 'Top-up', subtitle: 'From demo card •• 0001', amount, currency: a.currency, category: 'topup', icon: 'plus' })
-          return withNotification(next, 'Money added', `${money(amount, a.currency)} added to your ${a.currency} account`)
+          const days = Math.min(MAX_BACKPAY_DAYS, Math.max(0, daysBetween(s.lastUitkering, today)))
+          if (days === 0) return { ...s, lastUitkering: today }
+          paid = days * UITKERING
+          let next = adjust({ ...s, lastUitkering: today }, 'acc-eur', paid)
+          next = addTx(next, { accountId: 'acc-eur', title: 'Uitkering', subtitle: days === 1 ? 'Daily payout' : `${days} days of payouts`, amount: paid, currency: 'EUR', category: 'income', icon: 'benefit' })
+          return withNotification(next, 'Uitkering received', `${money(paid)} was added to your Euro account`)
+        })
+        return paid
+      },
+
+      /** Put money on the table for a hand in play; can be called again to double down. */
+      stake(game: CasinoGame, amount: number) {
+        run((s) => {
+          requireFunds(s, 'acc-eur', amount)
+          if (s.activeBet && s.activeBet.game !== game) throw new DemoError('Finish your other game first')
+          return { ...adjust(s, 'acc-eur', -amount), activeBet: { game, amount: (s.activeBet?.amount ?? 0) + amount } }
+        })
+      },
+
+      /** Pay out the hand in play and record its net result. */
+      settle(game: CasinoGame, payout: number, detail: string) {
+        run((s) => {
+          const staked = s.activeBet?.game === game ? s.activeBet.amount : 0
+          const net = Math.round((payout - staked) * 100) / 100
+          let next: BankState = { ...adjust(s, 'acc-eur', payout), activeBet: undefined }
+          next = addTx(next, { accountId: 'acc-eur', title: GAME_LABEL[game], subtitle: detail, amount: net, currency: 'EUR', category: 'casino', icon: GAME_ICON[game] })
+          return next
         })
       },
 
@@ -196,26 +235,40 @@ function useBankStore() {
         run((s) => ({ ...s, cards: s.cards.filter((c) => c.id !== cardId) }))
       },
 
-      /** Buy (positive eurAmount) or sell (negative) a holding using the EUR account. */
-      trade(holdingId: string, eurAmount: number) {
+      /**
+       * Buy (positive eurAmount) or sell (negative) a real security at a live price.
+       * `price` is in the quote currency; `eurPerUnit` converts one unit of that price to euros.
+       */
+      trade(order: { symbol: string; name: string; currency: string; price: number; eurPerUnit: number; eurAmount: number }) {
+        const { symbol, name, currency, price, eurPerUnit, eurAmount } = order
         run((s) => {
-          const h = s.holdings.find((x) => x.id === holdingId)
-          if (!h) throw new DemoError('Asset not found')
-          const qty = eurAmount / h.price
+          if (!(price > 0) || !(eurPerUnit > 0)) throw new DemoError('No live price available, try again in a moment')
+          if (eurAmount === 0 || !Number.isFinite(eurAmount)) throw new DemoError('Enter an amount greater than zero')
+          const qty = eurAmount / (price * eurPerUnit)
+          const existing = s.holdings.find((h) => h.symbol === symbol)
           if (eurAmount > 0) requireFunds(s, 'acc-eur', eurAmount)
-          else if (-qty > h.quantity + 1e-9) throw new DemoError(`You only hold ${h.quantity.toFixed(h.kind === 'crypto' ? 5 : 2)} ${h.symbol}`)
-          if (eurAmount === 0) throw new DemoError('Enter an amount greater than zero')
-          let next: BankState = {
-            ...s,
-            holdings: s.holdings.map((x) => (x.id === holdingId ? { ...x, quantity: Math.max(0, x.quantity + qty) } : x)),
+          else if (!existing || -qty > existing.quantity + 1e-9) throw new DemoError(`You only hold ${existing ? existing.quantity.toFixed(4) : 0} ${symbol}`)
+          let holdings: Holding[]
+          if (eurAmount > 0) {
+            holdings = existing
+              ? s.holdings.map((h) => (h.symbol === symbol ? { ...h, quantity: h.quantity + qty, avgPrice: (h.avgPrice * h.quantity + price * qty) / (h.quantity + qty), costEur: h.costEur + eurAmount } : h))
+              : [...s.holdings, { symbol, name, currency, quantity: qty, avgPrice: price, costEur: eurAmount }]
+          } else {
+            const left = existing!.quantity + qty
+            holdings = left < 1e-6 ? s.holdings.filter((h) => h.symbol !== symbol) : s.holdings.map((h) => (h.symbol === symbol ? { ...h, quantity: left, costEur: h.costEur * (left / h.quantity) } : h))
           }
+          let next: BankState = { ...s, holdings }
           next = adjust(next, 'acc-eur', -eurAmount)
           next = addTx(next, {
-            accountId: 'acc-eur', title: `${eurAmount > 0 ? 'Bought' : 'Sold'} ${h.symbol}`, subtitle: h.name,
-            amount: -eurAmount, currency: 'EUR', category: 'invest', icon: h.kind === 'crypto' ? 'coin' : 'trend',
+            accountId: 'acc-eur', title: `${eurAmount > 0 ? 'Bought' : 'Sold'} ${symbol}`, subtitle: `${Math.abs(qty).toFixed(4)} × ${price.toFixed(2)} ${currency}`,
+            amount: -eurAmount, currency: 'EUR', category: 'invest', icon: 'trend',
           })
-          return withNotification(next, eurAmount > 0 ? 'Order filled' : 'Sale complete', `${eurAmount > 0 ? 'Bought' : 'Sold'} ${money(Math.abs(eurAmount))} of ${h.name} (demo)`)
+          return next
         })
+      },
+
+      toggleWatch(symbol: string) {
+        run((s) => ({ ...s, watchlist: s.watchlist.includes(symbol) ? s.watchlist.filter((x) => x !== symbol) : [...s.watchlist, symbol] }))
       },
 
       /** Move money between the EUR account and a vault (positive = into the vault). */
@@ -262,8 +315,22 @@ function useBankStore() {
 type Store = ReturnType<typeof useBankStore>
 const BankContext = createContext<Store | null>(null)
 
-export function BankProvider({ children }: { children: ReactNode }) {
-  const store = useBankStore()
+export function BankProvider({ userId, fresh, children }: { userId: string; fresh: () => BankState; children: ReactNode }) {
+  const store = useBankStore(userId, fresh)
+  const toast = useToast()
+  const { payUitkering } = store.actions
+
+  // The Uitkering lands once per calendar day: on load, and when the date rolls over.
+  useEffect(() => {
+    const check = () => {
+      const paid = payUitkering()
+      if (paid > 0) toast(`Uitkering received: ${money(paid)}`)
+    }
+    check()
+    const t = window.setInterval(check, 60_000)
+    return () => window.clearInterval(t)
+  }, [payUitkering, toast])
+
   return <BankContext.Provider value={store}>{children}</BankContext.Provider>
 }
 

@@ -1,7 +1,6 @@
-import { HashRouter, Link, Route, Routes } from 'react-router-dom'
+import { HashRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { PrefsProvider } from './store/Prefs'
 import { AuthProvider } from './auth/AuthContext'
-import { BankProvider } from './store/BankContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { ToastProvider } from './components/Toast'
 import { AppLayout } from './components/Layout'
@@ -11,7 +10,9 @@ import TransactionsPage from './pages/Transactions'
 import PaymentsPage from './pages/Payments'
 import CardsPage from './pages/Cards'
 import AnalyticsPage from './pages/Analytics'
-import InvestPage from './pages/Invest'
+import MarketsPage from './pages/Markets'
+import MarketDetail from './pages/MarketDetail'
+import CasinoPage from './pages/Casino'
 import ProfilePage from './pages/Profile'
 
 function NotFound() {
@@ -25,14 +26,14 @@ function NotFound() {
   )
 }
 
-// HashRouter keeps deep links working on static hosts without server rewrites.
+// HashRouter keeps deep links working on any host without server rewrites.
+// Each signed-in player gets their own BankProvider + MarketProvider (see RequireAuth).
 export default function App() {
   return (
     <PrefsProvider>
       <AuthProvider>
-        <BankProvider>
-          <ToastProvider>
-            <HashRouter>
+        <ToastProvider>
+          <HashRouter>
               <Routes>
                 <Route path="/login" element={<Login />} />
                 <Route
@@ -47,14 +48,16 @@ export default function App() {
                   <Route path="payments" element={<PaymentsPage />} />
                   <Route path="cards" element={<CardsPage />} />
                   <Route path="analytics" element={<AnalyticsPage />} />
-                  <Route path="invest" element={<InvestPage />} />
+                  <Route path="casino" element={<CasinoPage />} />
+                  <Route path="markets" element={<MarketsPage />} />
+                  <Route path="markets/:symbol" element={<MarketDetail />} />
+                  <Route path="invest" element={<Navigate to="/markets" replace />} />
                   <Route path="profile" element={<ProfilePage />} />
                   <Route path="*" element={<NotFound />} />
                 </Route>
               </Routes>
-            </HashRouter>
-          </ToastProvider>
-        </BankProvider>
+          </HashRouter>
+        </ToastProvider>
       </AuthProvider>
     </PrefsProvider>
   )

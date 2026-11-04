@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { LogOut, RotateCcw } from 'lucide-react'
+import { LogOut, RotateCcw, Trash2 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { usePrefs, type ThemePref } from '../store/Prefs'
-import { useBank } from '../store/BankContext'
+import { UITKERING, useBank } from '../store/BankContext'
+import { money } from '../lib/format'
 import { Avatar, Modal, Section, Segmented, Toggle } from '../components/ui'
 import { useToast } from '../components/Toast'
 
 export default function ProfilePage() {
-  const { user, logout, lock } = useAuth()
+  const { user, logout, lock, deleteAccount } = useAuth()
   const { prefs, setPref } = usePrefs()
   const { actions } = useBank()
   const toast = useToast()
@@ -32,12 +33,14 @@ export default function ProfilePage() {
             <dd>{user.email}</dd>
           </div>
           <div>
-            <dt>Phone</dt>
-            <dd>{user.phone}</dd>
+            <dt>Name</dt>
+            <dd>
+              {user.firstName} {user.lastName}
+            </dd>
           </div>
           <div>
-            <dt>Address</dt>
-            <dd>1 Example Street, Demo City</dd>
+            <dt>Daily Uitkering</dt>
+            <dd>{money(UITKERING)}</dd>
           </div>
         </dl>
       </Section>
@@ -116,13 +119,22 @@ export default function ProfilePage() {
         </div>
       </Section>
 
-      <Section title="About this demo">
+      <Section title="About Lumo">
         <p className="muted">
-          Lumo is a fictional bank built to showcase banking UI/UX. Balances, cards, contacts, merchants and assets are invented. Everything is stored only in this browser — reset it whenever you like.
+          Lumo is a game with pretend money, built to showcase banking UI/UX. Nothing can be bought, deposited or cashed out. Stock prices are real, the money is not. Your account is
+          stored only in this browser.
         </p>
         <div className="row-actions start">
           <button type="button" className="btn ghost" onClick={() => setConfirmReset(true)}>
-            <RotateCcw size={16} /> Reset demo data
+            {user.isDemo ? (
+              <>
+                <RotateCcw size={16} /> Reset demo data
+              </>
+            ) : (
+              <>
+                <Trash2 size={16} /> Delete account
+              </>
+            )}
           </button>
           <button type="button" className="btn danger" onClick={logout}>
             <LogOut size={16} /> Log out
@@ -130,22 +142,27 @@ export default function ProfilePage() {
         </div>
       </Section>
 
-      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="Reset demo data?">
-        <p className="muted">Balances, transactions, cards and contacts go back to their original demo state</p>
+      <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title={user.isDemo ? 'Reset demo data?' : 'Delete your account?'}>
+        <p className="muted">
+          {user.isDemo
+            ? 'Balances, transactions, cards and contacts go back to their original demo state'
+            : 'Your balance, investments and history are removed from this browser. This can’t be undone.'}
+        </p>
         <div className="row-actions">
           <button type="button" className="btn ghost" onClick={() => setConfirmReset(false)}>
             Cancel
           </button>
           <button
             type="button"
-            className="btn primary"
+            className={`btn ${user.isDemo ? 'primary' : 'danger'}`}
             onClick={() => {
-              actions.reset()
               setConfirmReset(false)
+              if (!user.isDemo) return deleteAccount()
+              actions.reset()
               toast('Demo data reset')
             }}
           >
-            Reset
+            {user.isDemo ? 'Reset' : 'Delete account'}
           </button>
         </div>
       </Modal>

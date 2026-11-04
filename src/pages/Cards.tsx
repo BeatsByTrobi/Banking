@@ -186,13 +186,13 @@ export default function CardsPage() {
         <p className="muted center">Enter your passcode to reveal card details</p>
         <Passcode
           error={passError}
-          onComplete={(code) => {
-            if (verifyPasscode(code)) {
+          onComplete={async (code) => {
+            if (await verifyPasscode(code)) {
               setRevealed(true)
               setAskPass(false)
               return true
             }
-            setPassError('Incorrect passcode. Demo passcode: 1234')
+            setPassError('Incorrect passcode')
             return false
           }}
         />

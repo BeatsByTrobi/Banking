@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Home, ArrowLeftRight, CreditCard, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff } from 'lucide-react'
+import { Home, ArrowLeftRight, CreditCard, Dices, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useBank } from '../store/BankContext'
 import { usePrefs } from '../store/Prefs'
@@ -10,9 +10,10 @@ import { Avatar } from './ui'
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/payments', label: 'Payments', icon: ArrowLeftRight },
-  { to: '/cards', label: 'Cards', icon: CreditCard },
+  { to: '/cards', label: 'Cards', icon: CreditCard, mobile: false },
+  { to: '/casino', label: 'Casino', icon: Dices },
+  { to: '/markets', label: 'Markets', icon: TrendingUp },
   { to: '/analytics', label: 'Analytics', icon: PieChart },
-  { to: '/invest', label: 'Invest', icon: TrendingUp },
 ]
 
 export function Logo() {
@@ -136,7 +137,7 @@ export function AppLayout() {
           </NavLink>
         </nav>
         <div className="sidebar-foot">
-          <p className="demo-note">Every balance, card and payment here is fictional</p>
+          <p className="demo-note">Pretend money only. Nothing here can be bought or cashed out</p>
           <div className="sidebar-user">
             <Avatar name={`${user?.firstName} ${user?.lastName}`} size={32} />
             <span>
@@ -156,10 +157,10 @@ export function AppLayout() {
         <main className="content" id="content">
           <Outlet />
         </main>
-        <footer className="app-foot">Lumo is a fictional bank built as a UI/UX showcase. No real accounts, cards, money or payments.</footer>
+        <footer className="app-foot">Lumo is a game with pretend money, built as a UI/UX showcase. It is not a bank: no real accounts, cards, money or payments. Stock prices are real, the euros used to trade them are not.</footer>
       </div>
       <nav className="bottom-nav" aria-label="Main">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
+        {NAV.filter((n) => n.mobile !== false).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end}>
             <Icon size={18} />
             <span>{label}</span>

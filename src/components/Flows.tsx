@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownUp, Check, Copy, CreditCard } from 'lucide-react'
-import type { Contact, Currency, Holding, Vault } from '../data/types'
+import { ArrowDownUp, Check, Copy } from 'lucide-react'
+import type { Contact, Currency, Vault } from '../data/types'
 import { convert, money, number } from '../lib/format'
 import { DemoError, useBank } from '../store/BankContext'
 import { useAuth } from '../auth/AuthContext'
@@ -54,62 +54,6 @@ function Success({ title, body, onDone }: { title: string; body: string; onDone:
   )
 }
 
-const QUICK = [25, 50, 100, 250]
-
-export function AddMoneyModal({ open, onClose, accountId }: { open: boolean; onClose: () => void; accountId: string }) {
-  const { state, actions } = useBank()
-  const [acc, setAcc] = useState(accountId)
-  const [value, setValue] = useState('')
-  const [done, setDone] = useState(false)
-  const { error, setError, attempt } = useFlowError()
-  const account = state.accounts.find((a) => a.id === acc)!
-
-  useEffect(() => {
-    if (open) {
-      setAcc(accountId)
-      setValue('')
-      setDone(false)
-      setError(null)
-    }
-  }, [open, accountId, setError])
-
-  return (
-    <Modal open={open} onClose={onClose} title={done ? undefined : 'Add money'}>
-      {done ? (
-        <Success title="Money added" body={`${money(Number(value), account.currency)} is now in your ${account.name} account`} onDone={onClose} />
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (attempt(() => actions.addMoney(acc, Number(value)))) setDone(true)
-          }}
-        >
-          <AccountSelect value={acc} onChange={setAcc} label="To" />
-          <AmountField value={value} onChange={setValue} currency={account.currency} autoFocus />
-          <div className="chips">
-            {QUICK.map((q) => (
-              <button type="button" key={q} className="chip-btn" onClick={() => setValue(String(q))}>
-                {money(q, account.currency).replace('.00', '')}
-              </button>
-            ))}
-          </div>
-          <div className="source">
-            <CreditCard size={18} />
-            <span>
-              <strong>Demo debit card •• 0001</strong>
-              <small>Instant · No fee</small>
-            </span>
-          </div>
-          {error && <p className="form-error">{error}</p>}
-          <button className="btn primary block" disabled={!Number(value)}>
-            Add {Number(value) ? money(Number(value), account.currency) : 'money'}
-          </button>
-        </form>
-      )}
-    </Modal>
-  )
-}
-
 export function ExchangeModal({ open, onClose, fromId }: { open: boolean; onClose: () => void; fromId: string }) {
   const { state, actions } = useBank()
   const [from, setFrom] = useState(fromId)
@@ -128,8 +72,10 @@ export function ExchangeModal({ open, onClose, fromId }: { open: boolean; onClos
     }
   }, [open, fromId, setError])
 
-  const a = state.accounts.find((x) => x.id === from)!
-  const b = state.accounts.find((x) => x.id === to)!
+  const a = state.accounts.find((x) => x.id === from)
+  const b = state.accounts.find((x) => x.id === to)
+  // Players with a single account have nothing to exchange between.
+  if (!a || !b) return null
   const amount = Number(value) || 0
   const received = convert(amount, a.currency, b.currency)
   const rate = convert(1, a.currency, b.currency)
@@ -335,78 +281,6 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
             </button>
           </div>
         </div>
-      )}
-    </Modal>
-  )
-}
-
-export function TradeModal({ holding, onClose }: { holding: Holding | null; onClose: () => void }) {
-  const { state, actions } = useBank()
-  const [side, setSide] = useState<'buy' | 'sell'>('buy')
-  const [value, setValue] = useState('')
-  const [done, setDone] = useState<string | null>(null)
-  const { error, setError, attempt } = useFlowError()
-
-  useEffect(() => {
-    setSide('buy')
-    setValue('')
-    setDone(null)
-    setError(null)
-  }, [holding, setError])
-
-  if (!holding) return null
-  const h = state.holdings.find((x) => x.id === holding.id) ?? holding
-  const amount = Number(value) || 0
-  const qty = amount / h.price
-  const eur = state.accounts.find((a) => a.id === 'acc-eur')!
-  const owned = h.quantity * h.price
-  const dp = h.kind === 'crypto' ? 6 : 4
-
-  return (
-    <Modal open onClose={onClose} title={done ? undefined : `${h.name} (${h.symbol})`}>
-      {done ? (
-        <Success title="Order filled" body={done} onDone={onClose} />
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (attempt(() => actions.trade(h.id, side === 'buy' ? amount : -amount)))
-              setDone(`${side === 'buy' ? 'Bought' : 'Sold'} ${number(qty, dp)} ${h.symbol} for ${money(amount)} (demo)`)
-          }}
-        >
-          <Segmented
-            label="Order side"
-            value={side}
-            onChange={(v) => {
-              setSide(v)
-              setError(null)
-            }}
-            options={[
-              { value: 'buy', label: 'Buy' },
-              { value: 'sell', label: 'Sell' },
-            ]}
-          />
-          <p className="muted small center">
-            Price {money(h.price)} · You hold {number(h.quantity, dp)} {h.symbol} ({money(owned)})
-          </p>
-          <AmountField value={value} onChange={setValue} currency="EUR" autoFocus />
-          <p className="muted small center">≈ {number(qty, dp)} {h.symbol}</p>
-          {side === 'sell' && (
-            <div className="chips">
-              {[0.25, 0.5, 1].map((f) => (
-                <button key={f} type="button" className="chip-btn" onClick={() => setValue((Math.floor(owned * f * 100) / 100).toString())}>
-                  {f === 1 ? 'Max' : `${f * 100}%`}
-                </button>
-              ))}
-            </div>
-          )}
-          <p className="muted small center">{side === 'buy' ? `Paid from Euro account · ${money(eur.balance)} available` : 'Proceeds go to your Euro account'}</p>
-          {error && <p className="form-error">{error}</p>}
-          <button className={`btn block ${side === 'buy' ? 'primary' : 'danger'}`} disabled={!amount}>
-            {side === 'buy' ? 'Buy' : 'Sell'} {amount ? money(amount) : ''}
-          </button>
-          <p className="disclaimer">Simulated prices for fictional assets, not investment advice</p>
-        </form>
       )}
     </Modal>
   )

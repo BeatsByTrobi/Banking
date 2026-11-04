@@ -1,6 +1,7 @@
 // Deterministic generator for the demo data set. All merchants, people,
 // companies and assets below are fictional.
 
+import { localDate } from '../lib/format'
 import type {
   Account,
   AppNotification,
@@ -15,7 +16,7 @@ import type {
   Vault,
 } from './types'
 
-export const STATE_VERSION = 4
+export const STATE_VERSION = 5
 
 /** Small seeded PRNG so every fresh demo looks the same. */
 function mulberry32(seed: number) {
@@ -65,16 +66,6 @@ const CONTACTS: Contact[] = [
   { id: 'c-amara', name: 'Amara Singh', handle: '@amara', favourite: false },
   { id: 'c-tom', name: 'Tom Becker', handle: '@tbecker', favourite: false },
 ]
-
-function priceHistory(rand: () => number, start: number, drift: number, vol: number, points = 365) {
-  const out: number[] = []
-  let p = start
-  for (let i = 0; i < points; i++) {
-    p = Math.max(p * (1 + drift + (rand() - 0.5) * vol), start * 0.2)
-    out.push(round2(p))
-  }
-  return out
-}
 
 export function createSeedState(now = new Date()): BankState {
   const rand = mulberry32(20261104)
@@ -203,15 +194,12 @@ export function createSeedState(now = new Date()): BankState {
 
   tx.sort((a, b) => b.date.localeCompare(a.date))
 
+  // Demo positions in real listed companies; their value follows the live market.
   const holdings: Holding[] = [
-    { id: 'h-slr', symbol: 'SLR', name: 'Solaris Energy', kind: 'stock', quantity: 14, price: 0, history: priceHistory(rand, 62, 0.0011, 0.04) },
-    { id: 'h-qnt', symbol: 'QNTM', name: 'Quantum Labs', kind: 'stock', quantity: 6, price: 0, history: priceHistory(rand, 180, 0.0009, 0.05) },
-    { id: 'h-blu', symbol: 'BLUW', name: 'Bluewave Foods', kind: 'stock', quantity: 30, price: 0, history: priceHistory(rand, 21, 0.0002, 0.03) },
-    { id: 'h-aer', symbol: 'AERO', name: 'Aeroline Motors', kind: 'stock', quantity: 8, price: 0, history: priceHistory(rand, 94, -0.0004, 0.045) },
-    { id: 'h-nbc', symbol: 'NBC', name: 'NebulaCoin', kind: 'crypto', quantity: 0.042, price: 0, history: priceHistory(rand, 38000, 0.0013, 0.06) },
-    { id: 'h-flx', symbol: 'FLUX', name: 'Flux Token', kind: 'crypto', quantity: 1.6, price: 0, history: priceHistory(rand, 1900, 0.0006, 0.07) },
+    { symbol: 'AAPL', name: 'Apple Inc.', currency: 'USD', quantity: 6, avgPrice: 228.4, costEur: 1268.4 },
+    { symbol: 'NVDA', name: 'NVIDIA Corporation', currency: 'USD', quantity: 12, avgPrice: 131.2, costEur: 1456.9 },
+    { symbol: 'ASML.AS', name: 'ASML Holding N.V.', currency: 'EUR', quantity: 2, avgPrice: 812.5, costEur: 1625 },
   ]
-  for (const h of holdings) h.price = h.history[h.history.length - 1]
 
   const vaults: Vault[] = [
     { id: 'v-1', name: 'Lisbon getaway', icon: 'palm', saved: 1850, goal: 3000 },
@@ -245,5 +233,46 @@ export function createSeedState(now = new Date()): BankState {
       { id: 'r-1', contactId: 'c-leo', amount: 18.5, note: 'Pizza night', date: ago(60 * 5), direction: 'incoming' },
     ],
     notifications,
+    lastUitkering: localDate(now),
+    watchlist: DEFAULT_WATCHLIST,
+  }
+}
+
+/** Symbols every new player sees on the Markets page. */
+export const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'ASML.AS', 'ADYEN.AS', 'INGA.AS']
+
+export const STARTING_BALANCE = 1000
+
+function cardNumber() {
+  const d = () => Math.floor(Math.random() * 10)
+  return `4000 ${Array.from({ length: 3 }, () => Array.from({ length: 4 }, d).join('')).join(' ')}`
+}
+
+/** A brand-new player: one euro account with the starting balance, one card, nothing else. */
+export function createFreshState(now = new Date()): BankState {
+  const exp = new Date(now)
+  exp.setFullYear(exp.getFullYear() + 4)
+  const created = now.toISOString()
+  return {
+    version: STATE_VERSION,
+    accounts: [{ id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: STARTING_BALANCE, iban: `LU00 0000 DEMO ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')} ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`, bic: 'LUMODEMOXXX' }],
+    transactions: [
+      { id: 't-start', accountId: 'acc-eur', title: 'Starting balance', subtitle: 'Welcome to Lumo', amount: STARTING_BALANCE, currency: 'EUR', date: created, category: 'income', icon: 'wallet', status: 'completed' },
+    ],
+    contacts: [],
+    cards: [
+      {
+        id: 'card-1', label: 'Debit', kind: 'physical', number: cardNumber(), expiry: `${String(exp.getMonth() + 1).padStart(2, '0')}/${String(exp.getFullYear()).slice(2)}`,
+        cvv: String(Math.floor(100 + Math.random() * 900)), frozen: false, design: 'graphite', accountId: 'acc-eur', monthlyLimit: 1000,
+        settings: { online: true, contactless: true, atm: true, abroad: true },
+      },
+    ],
+    holdings: [],
+    vaults: [],
+    scheduled: [],
+    requests: [],
+    notifications: [{ id: 'n-welcome', title: 'Welcome to Lumo', body: 'You start with €1,000. A daily Uitkering lands in your account every day.', date: created, read: false }],
+    lastUitkering: localDate(now),
+    watchlist: DEFAULT_WATCHLIST,
   }
 }

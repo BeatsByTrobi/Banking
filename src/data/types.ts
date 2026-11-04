@@ -17,6 +17,7 @@ export type Category =
   | 'exchange'
   | 'invest'
   | 'savings'
+  | 'casino'
 
 /** Line-icon keys; mapped to lucide icons in components/icons.tsx. */
 export type IconKey =
@@ -24,6 +25,7 @@ export type IconKey =
   | 'film' | 'gamepad' | 'zap' | 'wifi' | 'tv' | 'music' | 'dumbbell' | 'home' | 'briefcase' | 'plane'
   | 'bed' | 'bike' | 'cup' | 'disc' | 'plus' | 'exchange' | 'trend' | 'coin' | 'user'
   | 'palm' | 'umbrella' | 'laptop' | 'target' | 'car' | 'graduation' | 'gift' | 'piggy'
+  | 'benefit' | 'spade' | 'cherry' | 'roulette' | 'wallet'
 
 export interface Account {
   id: string
@@ -81,16 +83,20 @@ export interface Card {
   settings: CardSettings
 }
 
+/** A position in a real, exchange-listed security (prices come from the live market feed). */
 export interface Holding {
-  id: string
   symbol: string
   name: string
-  kind: 'stock' | 'crypto'
+  /** Quote currency as reported by the exchange, e.g. USD, EUR, GBp. */
+  currency: string
   quantity: number
-  price: number
-  /** Daily closing prices, oldest first (365 points). */
-  history: number[]
+  /** Average purchase price in the quote currency. */
+  avgPrice: number
+  /** What the position cost in euros (sum of buys minus cost basis of sells). */
+  costEur: number
 }
+
+export type CasinoGame = 'blackjack' | 'slots' | 'roulette'
 
 export interface Vault {
   id: string
@@ -137,4 +143,10 @@ export interface BankState {
   scheduled: ScheduledPayment[]
   requests: MoneyRequest[]
   notifications: AppNotification[]
+  /** Local date (YYYY-MM-DD) of the last daily Uitkering payout. */
+  lastUitkering: string
+  /** Symbols the player follows on the Markets page. */
+  watchlist: string[]
+  /** Stake on the table for a hand still in play (blackjack). */
+  activeBet?: { game: CasinoGame; amount: number }
 }
