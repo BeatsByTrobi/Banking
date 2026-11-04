@@ -4,9 +4,12 @@ import { PrefsProvider } from './store/Prefs'
 import { SiteProvider, useSite } from './store/Site'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
+import { useBank } from './store/BankContext'
 import { ToastProvider } from './components/Toast'
 import { AppLayout, Logo } from './components/Layout'
 import Login from './pages/Login'
+import DemoWelcome from './pages/DemoWelcome'
+import { IS_DEMO } from './edition'
 import Landing from './pages/Landing'
 import HomePage from './pages/Home'
 import TransactionsPage from './pages/Transactions'
@@ -19,6 +22,10 @@ import CasinoPage from './pages/Casino'
 import ProfilePage from './pages/Profile'
 import NewsPage, { NewsArticle } from './pages/News'
 import InboxPage from './pages/Inbox'
+import QuestsPage from './pages/Quests'
+import GamesPage from './pages/Games'
+import SupportPage from './pages/Support'
+import AdminSupport from './admin/Support'
 import { AdminGuard, AdminLayout, AdminLogin, AdminOverview, AdminSettings } from './admin/Admin'
 import AdminUsers from './admin/Users'
 import { AdminLanding, AdminNews, AdminNewsletters, AdminNotifications } from './admin/Content'
@@ -35,7 +42,7 @@ function NotFound() {
 }
 
 /** Casino and Markets can be closed by the bank's admins. */
-function FeatureGate({ flag, name, children }: { flag: 'casinoEnabled' | 'marketsEnabled'; name: string; children: ReactNode }) {
+function FeatureGate({ flag, name, children }: { flag: 'casinoEnabled' | 'marketsEnabled' | 'gamesEnabled'; name: string; children: ReactNode }) {
   const { settings } = useSite()
   if (settings[flag]) return <>{children}</>
   return (
@@ -47,6 +54,12 @@ function FeatureGate({ flag, name, children }: { flag: 'casinoEnabled' | 'market
       </Link>
     </div>
   )
+}
+
+/** In the app, reading an article counts toward the first quest. */
+function AppArticle() {
+  const { actions } = useBank()
+  return <NewsArticle onRead={actions.readNews} />
 }
 
 function PublicArticle() {
@@ -72,22 +85,37 @@ export default function App() {
           <ToastProvider>
             <HashRouter>
               <Routes>
-                <Route path="/welcome" element={<Landing />} />
-                <Route path="/welcome/news/:id" element={<PublicArticle />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/signup" element={<Login />} />
+                {IS_DEMO ? (
+                  <>
+                    {/* The demo site: a sandbox only. No landing page, sign-up or admin. */}
+                    <Route path="/login" element={<DemoWelcome />} />
+                    <Route path="/welcome" element={<Navigate to="/login" replace />} />
+                  </>
+                ) : (
+                  <>
+                    <Route path="/welcome" element={<Landing />} />
+                    <Route path="/welcome/news/:id" element={<PublicArticle />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/signup" element={<Login />} />
+                    <Route path="/admin/login" element={<AdminLogin />} />
+                  </>
+                )}
 
-                <Route path="/admin/login" element={<AdminLogin />} />
                 <Route
                   path="/admin"
                   element={
-                    <AdminGuard>
-                      <AdminLayout />
-                    </AdminGuard>
+                    IS_DEMO ? (
+                      <Navigate to="/" replace />
+                    ) : (
+                      <AdminGuard>
+                        <AdminLayout />
+                      </AdminGuard>
+                    )
                   }
                 >
                   <Route index element={<AdminOverview />} />
                   <Route path="users" element={<AdminUsers />} />
+                  <Route path="support" element={<AdminSupport />} />
                   <Route path="news" element={<AdminNews />} />
                   <Route path="notifications" element={<AdminNotifications />} />
                   <Route path="newsletters" element={<AdminNewsletters />} />
@@ -133,8 +161,18 @@ export default function App() {
                     }
                   />
                   <Route path="news" element={<NewsPage />} />
-                  <Route path="news/:id" element={<NewsArticle />} />
+                  <Route path="news/:id" element={<AppArticle />} />
                   <Route path="inbox" element={<InboxPage />} />
+                  <Route path="quests" element={<QuestsPage />} />
+                  <Route
+                    path="games"
+                    element={
+                      <FeatureGate flag="gamesEnabled" name="games">
+                        <GamesPage />
+                      </FeatureGate>
+                    }
+                  />
+                  <Route path="support" element={<SupportPage />} />
                   <Route path="invest" element={<Navigate to="/markets" replace />} />
                   <Route path="profile" element={<ProfilePage />} />
                   <Route path="*" element={<NotFound />} />

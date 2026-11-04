@@ -136,7 +136,7 @@ export function DetailsModal({ open, onClose, accountId }: { open: boolean; onCl
     ['Beneficiary', `${user?.firstName} ${user?.lastName}`],
     ['IBAN', a.iban],
     ['BIC / SWIFT', a.bic],
-    ['Bank', 'Lumo Larp Bank'],
+    ['Bank', 'Groat Larp Bank'],
     ['Currency', a.currency],
   ]
   return (

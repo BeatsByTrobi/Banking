@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { DEMO_USER, useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/AuthContext'
+import { DEMO_URL } from '../edition'
 import { Passcode } from '../components/Passcode'
 import { BankCard } from '../components/BankCard'
 import { Logo } from '../components/Layout'
@@ -16,9 +17,9 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/'
-  const wantsDemo = !!(location.state as { demo?: boolean } | null)?.demo
-  const [step, setStep] = useState<Step>(wantsDemo ? 'passcode' : location.pathname === '/signup' ? 'signup' : 'email')
-  const [email, setEmail] = useState(wantsDemo ? DEMO_USER.email : '')
+  const [step, setStep] = useState<Step>(location.pathname === '/signup' ? 'signup' : 'email')
+  const [email, setEmail] = useState('')
+  const demoUrl = settings.demoUrl || DEMO_URL
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [chosen, setChosen] = useState('')
@@ -77,25 +78,15 @@ export default function Login() {
                   Create an account
                 </button>
               </p>
+              {demoUrl && (
+                <p className="switch-line">
+                  Just looking?{' '}
+                  <a href={demoUrl} className="link-btn inline">
+                    Try the demo
+                  </a>
+                </p>
+              )}
 
-              <div className="demo-creds">
-                <div>
-                  <strong>Demo account</strong>
-                  <span>
-                    <code>{DEMO_USER.email}</code> · passcode <code>{DEMO_USER.passcode}</code>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn small"
-                  onClick={() => {
-                    setEmail(DEMO_USER.email)
-                    go('passcode')
-                  }}
-                >
-                  Use demo
-                </button>
-              </div>
             </form>
           )}
 
@@ -118,11 +109,6 @@ export default function Login() {
                   return true
                 }}
               />
-              {email.trim().toLowerCase() === DEMO_USER.email && (
-                <p className="hint">
-                  Demo passcode <span className="keycap">{DEMO_USER.passcode}</span>
-                </p>
-              )}
             </div>
           )}
 
@@ -133,7 +119,6 @@ export default function Login() {
                 e.preventDefault()
                 if (!firstName.trim() || !lastName.trim()) return setError('Enter your first and last name.')
                 if (!validEmail(email)) return setError('Enter a valid email address.')
-                if (email.trim().toLowerCase() === DEMO_USER.email) return setError('That email belongs to the demo account.')
                 go('choose')
               }}
             >
@@ -209,7 +194,7 @@ export default function Login() {
           )}
         </div>
         <p className="login-disclaimer">
-          Lumo is a Larp Bank for live-action roleplay. It is not a real bank and holds no real money. Never enter real banking details or a real PIN.{' '}
+          Groat is a Larp Bank for live-action roleplay. It is not a real bank and holds no real money. Never enter real banking details or a real PIN.{' '}
           <Link to="/welcome" className="link-btn inline">
             About Larp Bank
           </Link>

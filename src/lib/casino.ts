@@ -1,4 +1,4 @@
-// Game logic for the Lumo casino. Pretend money only.
+// Game logic for the Groat casino. Pretend money only.
 // Randomness comes from crypto.getRandomValues so outcomes are unbiased.
 
 export function randomInt(max: number) {

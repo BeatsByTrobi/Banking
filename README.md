@@ -1,115 +1,137 @@
-# Lumo, the Larp Bank
+# Groat, the Larp Bank
 
-A banking app for **live-action roleplay**. Every character gets an account,
-collects a daily **Uitkering**, plays blackjack, slots and roulette, and invests in
-**real stocks at live prices**, all with in-game money. The organisers run the bank
-from an **admin dashboard (CMS)**: they manage players, publish news, send
-notifications and newsletters, and edit the public landing page.
+*groat (n.): a medieval silver coin worth four pence.*
 
-> ⚠️ Larp Bank money only exists in the game. It can't be bought, deposited or
-> cashed out, and Lumo is not a real bank. Never enter real banking details or a
-> real PIN.
+Groat is a banking app for **live-action roleplay**. Every character gets an account
+and collects a daily **Uitkering**. They follow a **questline**, fish the river,
+shoot at the range, play blackjack, slots and roulette, and invest in **real stocks
+at live prices**, all with in-game money. The organisers run the bank from an
+**admin dashboard (CMS)**: they manage players, answer **support tickets**, publish
+news, and send notifications and newsletters.
+
+> ⚠️ Groat money only exists in the game. It can't be bought, deposited or cashed
+> out, and Groat is not a real bank. Never enter real banking details or a real PIN.
+
+**Domain:** `groat.wtf` and `stiver.wtf` were unregistered when they were checked
+(RDAP returned 404 on 4 November 2026). Register the one you want soon; availability
+and premium pricing can change.
+
+## Two sites from one codebase
+
+| Site | Build | What it is |
+| --- | --- | --- |
+| **Main**: `groat.wtf` | `dist/` | Real accounts in the database, landing page, admin dashboard, support, news |
+| **Demo**: `demo.groat.wtf` | `dist-demo/` | A sandbox with sample data that lives only in the visitor's browser. It has no sign-up, no admin area, and never touches the bank's API or database |
+
+The main landing page's **Try the demo** button links to the demo site. Set the
+address with `VITE_DEMO_URL` in `.env`, or under **Admin › Settings › Demo**.
 
 ## Run it
 
+Requires **Node.js 22.13 or newer**, for the built-in SQLite.
+
 ```bash
 npm install
-npm run dev                  # http://localhost:5173 (app, API and live prices)
-npm run build && npm start   # production server on PORT (default 3000)
+npm run dev          # main site  → http://localhost:5173
+npm run dev:demo     # demo site  → http://localhost:5174
+npm run build        # builds dist/ and dist-demo/
+npm start            # main site (and demo.* hostnames) on PORT, default 3000
+npm run start:demo   # demo only, no API, no database
 ```
 
-The first time the server starts, it creates an admin account and prints the
-credentials in the terminal:
+**Hosting both:** point `groat.wtf` and `demo.groat.wtf` at one `npm start` process.
+Requests for `demo.*` get the demo build, and the bank API answers them with 404. Or
+run `npm run start:demo` as a separate service for the demo subdomain; that process
+never loads the API or opens the database.
 
-```
-┌──────────────────────────────────────────────────────────┐
-│ Larp Bank admin account created                          │
-│ Email:    admin@larp.bank                                │
-│ Password: …                                              │
-└──────────────────────────────────────────────────────────┘
-```
+### First run and admin access
 
-- To choose the credentials up front, set `LARP_ADMIN_EMAIL` and
-  `LARP_ADMIN_PASSWORD` before the first start.
-- To reset a password later: `npm run admin:password -- admin@larp.bank "a new long password"`.
-- Data is stored in `data/db.json` (git-ignored). Set `LARP_DB` to store it
-  elsewhere. Back this file up: it holds every account.
+The first start creates an admin account and prints its credentials in the terminal.
+To choose them up front, set `GROAT_ADMIN_EMAIL` and `GROAT_ADMIN_PASSWORD`. To reset
+a password later: `npm run admin:password -- admin@groat.wtf "a new long password"`.
 
-## Where things are
+## Data and security
 
-| URL | What |
+All data lives in a **SQLite database** (`data/groat.db`, or set `GROAT_DB`). The
+server queries it with prepared statements only and writes in WAL mode.
+
+| What | How it's stored |
 | --- | --- |
-| `/#/welcome` | Public landing page, with content from the CMS, the live market graph and the latest news |
-| `/#/signup`, `/#/login` | Players create an account (name, email, 4-digit passcode) or log in |
-| `/#/` | The player's app: Home, Payments, Cards, Casino, Markets, News, Inbox, Analytics, Profile |
-| `/#/admin` | Admin dashboard (sign in at `/#/admin/login`) |
+| **Passwords and passcodes** | scrypt over *server secret + password*, with a per-user salt. Without the server secret, even a stolen database can't be brute-forced offline |
+| **Email addresses** | Never stored. An HMAC-SHA256 "blind index" (keyed with the server secret) finds the account at login, and admins only see a masked hint like `s•••@example.com` |
+| **Session tokens** | Stored as SHA-256 hashes |
+| Everything else | Stored as-is: names, balances, transactions, news, tickets |
+
+- **The server secret** is `GROAT_SECRET`, or `data/secret.key`, which is generated
+  on first run. **Back it up together with the database: without it nobody can log
+  in.** Both files are created readable by the server only (mode 600).
+- **Logins** are rate-limited per account, and every admin action is written to an
+  audit log.
+- **Old data:** a `data/db.json` from the previous version is imported automatically
+  on first start, with emails hashed. Passwords are upgraded on each user's next
+  login.
 
 ## The game
 
-- **Starting balance.** New players get one euro account, €1,000 by default
-  (admins can change it), and a debit card. There is no sample data.
-- **Uitkering.** A daily payout, €100 by default and set by admins. It's paid on the
-  first visit after midnight, and missed days are back-paid up to 7 days.
+- **Starting balance.** €1,000 by default (admin setting). New players get one euro
+  account and a card.
+- **Uitkering.** €100 a day by default (admin setting). Missed days are back-paid,
+  up to 7.
+- **Questline: *The Seal of Varnholm*.** Seven chapters of story and 18 quests that
+  take a character from opening an account, to the river, the range, the casino,
+  the trading floor and the vault. Each quest reads its progress from real account
+  activity, pays a reward, and every chapter ends with a bonus and the next part of
+  the story.
+- **Fishing.**
+  - How it plays: cast, strike when it bites, then reel without snapping the line.
+    Eight species, from roach (€3) to the golden groatfish (€250).
+  - Limit: 25 casts a day.
+- **Shooting range.**
+  - How it plays: 30-second rounds where the targets get smaller and faster. A
+    bullseye scores 3 points.
+  - Pay: €1 a point plus bonuses, up to €60 a round.
+  - Limit: 8 rounds a day.
 - **Casino.**
-  - Blackjack pays 3:2, the dealer stands on 17, and you can double down.
+  - Blackjack pays 3:2 and the dealer stands on 17.
   - Slots return about 96%.
-  - Roulette is European (single zero).
-  - Randomness comes from `crypto.getRandomValues`. Stakes leave the balance when a
-    round starts.
-- **Markets.** Real stocks and ETFs, with quotes every 15 seconds, live EUR exchange
-  rates, charts from 1D to 5Y, and fractional shares.
-- **Live market graph.** Shows the S&P 500, Nasdaq, AEX or Euro Stoxx 50 today,
-  redrawn every 15 seconds. It's on Markets, Home, the landing page and the admin
-  overview.
-- **No top-ups.** Money comes only from the Uitkering, winnings and the bank's admins.
+  - Roulette is European.
+- **Markets.** Real stocks and ETFs, a live index graph, and live EUR exchange rates.
+- **Analytics.** Circle diagrams for where money went, where it came from, in versus
+  out, and the monthly budget.
+- **Support.** Players open tickets by topic and chat with the bank. Admins answer
+  from **Admin › Support**, and players get a notification for every reply.
 
-## Admin dashboard (CMS)
+## Admin dashboard
 
 | Section | What admins can do |
 | --- | --- |
-| **Overview** | Players, active players, money in circulation, casino result, the live market graph, newest players and an admin audit log |
-| **Players** | Search, see each balance, holdings and recent transactions. **Pay or charge** a player with a reason they see, message them directly, suspend or reactivate, reset a passcode, delete |
-| **News** | Write, save as draft, publish, pin and delete articles. Optionally notify every player on publish. News shows on the dashboard, `/news` and the landing page |
-| **Notifications** | Send to **all players** or **specific players**, with an optional link. See read counts |
-| **Newsletters** | Write longer letters to **all players**, with a live preview. They land in each inbox and ring the bell |
-| **Landing page** | Edit the headline, introduction, buttons, features (icon, reorder) and FAQ |
-| **Settings** | Uitkering amount, starting balance, open or close the casino, markets and sign-ups, a site-wide announcement banner, and your admin password |
+| Overview | Players, activity, money in circulation, casino result, open tickets, live market graph, audit log |
+| Players | Balances, holdings, transactions. Pay or charge, message, suspend, reset passcode, delete |
+| Support | Ticket inbox with an unread badge. Reply, reply and close, reopen |
+| News | Drafts, publish, pin, notify everyone on publish |
+| Notifications | To all players or specific players, with read counts |
+| Newsletters | Letters to all players, with a live preview |
+| Landing page | Headline, introduction, buttons, features, FAQ |
+| Settings | Uitkering, starting balance, casino / markets / minigames / sign-ups switches, demo link, announcement banner, admin password |
 
-Players see notifications in the bell and in **Inbox**, with newsletters in their
-own tab. The app checks for new messages every 20 seconds and whenever the tab gets
-focus.
-
-## How it fits together
-
-- `server/api.mjs` is the Larp Bank API: accounts, sessions, CMS content,
-  notifications, newsletters and balance adjustments ("grants"). Player passcodes and
-  admin passwords are hashed with scrypt, logins are rate-limited, and every admin
-  action is audited.
-- Each player's bank lives on the server. Their own app is the only writer; admins
-  never edit it directly. A grant is queued and the player's app books it as a
-  transaction on its next sync, and it can never be paid twice.
-- `server/market-proxy.mjs` forwards three read-only Yahoo Finance endpoints, which
-  is why live prices need the server.
-- The **demo account** (`demo@example.com` / `1234`) is a local sandbox with sample
-  data. It never touches the server, so it doesn't receive messages from the bank.
+## Project layout
 
 ```
-server/      API + JSON database, market proxy, production server, admin CLI
+server/      SQLite database + security (db.mjs), API (api.mjs), market proxy,
+             production server, admin password CLI
 src/
-  admin/       admin dashboard (overview, players, CMS for news, notifications,
-               newsletters, landing page, settings)
-  auth/        player/admin sign-in, route guard, lock screen
-  store/       site settings, per-player bank state, server sync, live market feed
-  lib/         API client, formatting, casino rules, market data
-  components/  layout, live market graph, charts, card, shared UI
-  pages/       Landing, Home, Payments, Cards, Casino, Markets, News, Inbox, …
+  admin/       admin dashboard: overview, players, support, CMS, settings
+  auth/        sign-in, route guard, lock screen
+  store/       site settings, per-player bank, server sync, live market feed
+  lib/         API client, quests, casino rules, market data, formatting
+  components/  layout, charts (donut, ring), live market graph, card, UI
+  pages/       Landing, Home, Quests, Games, Casino, Markets, Support, Analytics, …
+  edition.ts   main vs demo build switch
 ```
 
-## Tech
-
-React 19, TypeScript, Vite, React Router and `lucide-react`, with hand-built SVG
-charts. The server is plain Node.js with no runtime dependencies. The design follows
-the [unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky
+React 19, TypeScript, Vite and React Router. The server is plain Node.js with no
+runtime dependencies. The design follows the
+[unslop](https://github.com/heydamir/unslop) skill by Damir Sokolovsky
 ([@heydamir](https://x.com/heydamir)) (CC BY 4.0).
 
 ## Disclaimer

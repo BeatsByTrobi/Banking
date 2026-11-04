@@ -1,4 +1,4 @@
-// Domain types for Lumo, the Larp Bank. All money here is in-game money.
+// Domain types for Groat, the Larp Bank. All money here is in-game money.
 
 export type Currency = 'EUR' | 'USD' | 'GBP'
 
@@ -18,6 +18,8 @@ export type Category =
   | 'invest'
   | 'savings'
   | 'casino'
+  | 'games'
+  | 'quests'
 
 /** Line-icon keys; mapped to lucide icons in components/icons.tsx. */
 export type IconKey =
@@ -25,7 +27,7 @@ export type IconKey =
   | 'film' | 'gamepad' | 'zap' | 'wifi' | 'tv' | 'music' | 'dumbbell' | 'home' | 'briefcase' | 'plane'
   | 'bed' | 'bike' | 'cup' | 'disc' | 'plus' | 'exchange' | 'trend' | 'coin' | 'user'
   | 'palm' | 'umbrella' | 'laptop' | 'target' | 'car' | 'graduation' | 'gift' | 'piggy'
-  | 'benefit' | 'spade' | 'cherry' | 'roulette' | 'wallet'
+  | 'benefit' | 'spade' | 'cherry' | 'roulette' | 'wallet' | 'fish' | 'crosshair' | 'scroll'
 
 export interface Account {
   id: string
@@ -151,4 +153,27 @@ export interface BankState {
   activeBet?: { game: CasinoGame; amount: number }
   /** Admin grants already booked, so a retry never pays twice. */
   appliedGrants?: string[]
+  /** Counters that drive the questline. */
+  stats?: PlayerStats
+  /** Quest rewards and chapter bonuses already collected. */
+  quests?: { claimed: string[] }
+  /** Minigame plays used today (resets at local midnight). */
+  plays?: { date: string; fishing: number; range: number }
 }
+
+export interface PlayerStats {
+  fish: number
+  rareFish: number
+  bestFish: number
+  rangeRuns: number
+  bestRange: number
+  bjWins: number
+  slotWins: number
+  rouletteSpins: number
+  payments: number
+  stocksBought: number
+  stocksSold: number
+  newsRead: number
+}
+
+export type MiniGame = 'fishing' | 'range'

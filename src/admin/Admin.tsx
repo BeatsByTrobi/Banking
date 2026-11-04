@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, ExternalLink, LayoutDashboard, LayoutTemplate, LogOut, Mail, Newspaper, Settings, Users } from 'lucide-react'
+import { Bell, ExternalLink, LayoutDashboard, LayoutTemplate, LifeBuoy, LogOut, Mail, Newspaper, Settings, Users } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { api } from '../lib/api'
 import type { SiteSettings } from '../lib/api'
@@ -22,7 +22,9 @@ export function useAdminData<T>(path: string) {
       .then((d) => (setData(d), setError(undefined)))
       .catch((e) => setError(e.message))
   }, [path])
-  useEffect(() => reload(), [reload])
+  useEffect(() => {
+    reload()
+  }, [reload])
   return { data, error, reload, setData }
 }
 
@@ -39,6 +41,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 const ADMIN_NAV = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/admin/users', label: 'Players', icon: Users },
+  { to: '/admin/support', label: 'Support', icon: LifeBuoy },
   { to: '/admin/news', label: 'News', icon: Newspaper },
   { to: '/admin/notifications', label: 'Notifications', icon: Bell },
   { to: '/admin/newsletters', label: 'Newsletters', icon: Mail },
@@ -49,6 +52,13 @@ const ADMIN_NAV = [
 export function AdminLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [tickets, setTickets] = useState(0)
+  useEffect(() => {
+    const load = () => api<{ tickets: number }>('GET', '/admin/badges').then((b) => setTickets(b.tickets)).catch(() => {})
+    load()
+    const t = window.setInterval(() => document.visibilityState === 'visible' && load(), 20_000)
+    return () => window.clearInterval(t)
+  }, [])
   return (
     <div className="shell admin">
       <aside className="sidebar">
@@ -59,6 +69,7 @@ export function AdminLayout() {
             <NavLink key={to} to={to} end={end} className="nav-item">
               <Icon size={18} />
               {label}
+              {to === '/admin/support' && tickets > 0 && <span className="nav-badge">{tickets}</span>}
             </NavLink>
           ))}
         </nav>
@@ -161,6 +172,7 @@ interface Overview {
   casinoNet: number
   newsPublished: number
   notificationsSent: number
+  openTickets: number
   recentPlayers: { id: string; firstName: string; lastName: string; email: string; createdAt: string; balance: number | null }[]
   audit: { at: string; admin: string; action: string; detail: string }[]
 }
@@ -183,6 +195,9 @@ export function AdminOverview() {
         <div className="stat-tile">
           <small>Active in the last 24h</small>
           <span className="stat-value">{data?.active24h ?? '—'}</span>
+          <span className="muted small">
+            <Link to="/admin/support">{data ? `${data.openTickets} open support ${data.openTickets === 1 ? 'ticket' : 'tickets'}` : ''}</Link>
+          </span>
         </div>
         <div className="stat-tile">
           <small>Money in circulation</small>
@@ -321,11 +336,25 @@ export function AdminSettings() {
           </div>
           <div className="setting-row">
             <span>
+              <strong>Minigames</strong>
+              <small>Fishing and the shooting range</small>
+            </span>
+            <Toggle checked={data.gamesEnabled} label="Games open" onChange={(v) => set('gamesEnabled', v)} />
+          </div>
+          <div className="setting-row">
+            <span>
               <strong>Sign-ups</strong>
               <small>Let new players open an account</small>
             </span>
             <Toggle checked={data.signupsOpen} label="Sign-ups open" onChange={(v) => set('signupsOpen', v)} />
           </div>
+        </Section>
+        <Section title="Demo">
+          <label className="field">
+            <span>Demo website address</span>
+            <input value={data.demoUrl} maxLength={200} onChange={(e) => set('demoUrl', e.target.value)} placeholder="https://demo.groat.wtf" />
+          </label>
+          <p className="muted small">The demo runs as a separate site. The landing page’s “Try the demo” button links here; leave empty to hide it.</p>
         </Section>
         <Section title="Announcement banner">
           <div className="setting-row">

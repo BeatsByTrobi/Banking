@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePrefs } from '../store/Prefs'
 import { api, ApiError, getToken, setToken, type ServerUser } from '../lib/api'
+import { IS_DEMO } from '../edition'
 
 /**
  * Accounts live on the Larp Bank server: players sign in with email + 4-digit
@@ -66,14 +67,14 @@ const AuthContext = createContext<AuthCtx | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { prefs } = usePrefs()
-  const [user, setUser] = useState<AppUser | null>(() => (readFlag(DEMO_KEY) ? DEMO : null))
-  const [ready, setReady] = useState(() => readFlag(DEMO_KEY) || !getToken())
+  const [user, setUser] = useState<AppUser | null>(() => (IS_DEMO && readFlag(DEMO_KEY) ? DEMO : null))
+  const [ready, setReady] = useState(() => IS_DEMO || !getToken())
   const [locked, setLocked] = useState(() => readFlag(LOCK_KEY))
   const [notice, setNotice] = useState<string | null>(null)
 
   // Restore a server session.
   useEffect(() => {
-    if (readFlag(DEMO_KEY) || !getToken()) return
+    if (IS_DEMO || readFlag(DEMO_KEY) || !getToken()) return
     api<{ user: ServerUser }>('GET', '/me')
       .then(({ user }) => setUser(fromServer(user)))
       .catch((e) => {
@@ -83,10 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true))
   }, [])
 
-  useEffect(() => writeFlag(LOCK_KEY, locked), [locked])
+  useEffect(() => {
+    writeFlag(LOCK_KEY, locked)
+  }, [locked])
 
   const login = useCallback(async (email: string, passcode: string): Promise<AuthResult> => {
-    if (email.trim().toLowerCase() === DEMO_USER.email) {
+    // The demo edition is a closed sandbox: only the demo account exists there,
+    // and the main edition never accepts it.
+    if (IS_DEMO) {
       if (passcode !== DEMO_USER.passcode) return { ok: false, error: 'Incorrect passcode. The demo passcode is 1234.' }
       writeFlag(DEMO_KEY, true)
       setUser(DEMO)

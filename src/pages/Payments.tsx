@@ -37,7 +37,7 @@ export default function PaymentsPage() {
             <Send size={18} />
           </span>
           <strong>Send</strong>
-          <small>To a Lumo contact</small>
+          <small>To a Groat contact</small>
         </button>
         <button type="button" className="action-tile" onClick={() => setPick('request')}>
           <span className="tile-icon">
@@ -257,7 +257,7 @@ function AddContactModal({ open, onClose }: { open: boolean; onClose: () => void
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Jordan Lee" maxLength={40} />
         </label>
         <label className="field">
-          <span>Lumo handle (optional)</span>
+          <span>Groat handle (optional)</span>
           <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@jordan" maxLength={24} />
         </label>
         {error && <p className="form-error">{error}</p>}

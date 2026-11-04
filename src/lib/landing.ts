@@ -4,7 +4,7 @@ import type { LandingContent } from './api'
 export const DEFAULT_LANDING: LandingContent = {
   heroTitle: 'The bank for your larp',
   heroSubtitle:
-    'Lumo is a Larp Bank: a working banking app for live-action roleplay. Give every character an account, pay a daily Uitkering, run a casino and trade real stocks, all with in-game money.',
+    'Groat is a Larp Bank: a working banking app for live-action roleplay. Give every character an account, pay a daily Uitkering, send them on quests, run a casino and trade real stocks, all with in-game money.',
   ctaPrimary: 'Open an account',
   ctaSecondary: 'Try the demo',
   features: [],

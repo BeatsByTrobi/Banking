@@ -1,24 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Home, ArrowLeftRight, CreditCard, Dices, Inbox, Megaphone, Newspaper, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff, X } from 'lucide-react'
+import { Home, ArrowLeftRight, CreditCard, Dices, Fish, LifeBuoy, ScrollText, Inbox, Megaphone, Newspaper, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useBank } from '../store/BankContext'
 import { useSite } from '../store/Site'
 import { useSync } from '../store/Sync'
+import { IS_DEMO, MAIN_URL } from '../edition'
 import { usePrefs } from '../store/Prefs'
 import { relative } from '../lib/format'
 import { Avatar } from './ui'
 
-type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; mobile?: boolean; flag?: 'casinoEnabled' | 'marketsEnabled' }
+type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; mobile?: boolean; flag?: 'casinoEnabled' | 'marketsEnabled' | 'gamesEnabled' }
 const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/payments', label: 'Payments', icon: ArrowLeftRight },
   { to: '/cards', label: 'Cards', icon: CreditCard, mobile: false },
-  { to: '/casino', label: 'Casino', icon: Dices, flag: 'casinoEnabled' },
+  { to: '/quests', label: 'Quests', icon: ScrollText },
+  { to: '/games', label: 'Games', icon: Fish, flag: 'gamesEnabled' },
+  { to: '/casino', label: 'Casino', icon: Dices, flag: 'casinoEnabled', mobile: false },
   { to: '/markets', label: 'Markets', icon: TrendingUp, flag: 'marketsEnabled' },
   { to: '/news', label: 'News', icon: Newspaper, mobile: false },
   { to: '/inbox', label: 'Inbox', icon: Inbox, mobile: false },
-  { to: '/analytics', label: 'Analytics', icon: PieChart },
+  { to: '/support', label: 'Support', icon: LifeBuoy, mobile: false },
+  { to: '/analytics', label: 'Analytics', icon: PieChart, mobile: false },
 ]
 
 function useNav() {
@@ -30,7 +34,7 @@ export function Logo() {
   return (
     <span className="logo">
       <span className="logo-mark" aria-hidden />
-      lumo
+      groat
       <span className="specimen">Larp Bank</span>
     </span>
   )
@@ -45,7 +49,9 @@ function Notifications() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
-  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    setOpen(false)
+  }, [pathname])
   const items: BellItem[] = [
     ...sync.notifications.map((n) => ({ id: n.id, title: n.title, body: n.body, date: n.createdAt, read: n.read, link: n.link, server: true, kind: n.kind })),
     ...state.notifications.map((n) => ({ id: n.id, title: n.title, body: n.body, date: n.date, read: n.read, server: false })),
@@ -112,6 +118,9 @@ function Notifications() {
             <Link to="/inbox" className="link-btn" onClick={() => setOpen(false)}>
               Open inbox
             </Link>
+            <Link to="/support" className="link-btn" onClick={() => setOpen(false)}>
+              Ask support
+            </Link>
           </footer>
         </div>
       )}
@@ -175,6 +184,7 @@ function TopBar() {
 
 export function AppLayout() {
   const nav = useNav()
+  const { unreadTickets } = useSync()
   const { user, logout } = useAuth()
   const location = useLocation()
   useEffect(() => {
@@ -190,6 +200,7 @@ export function AppLayout() {
             <NavLink key={to} to={to} end={end} className="nav-item">
               <Icon size={18} />
               {label}
+              {to === '/support' && unreadTickets > 0 && <span className="nav-badge">{unreadTickets}</span>}
             </NavLink>
           ))}
           <NavLink to="/profile" className="nav-item">
@@ -215,11 +226,21 @@ export function AppLayout() {
       </aside>
       <div className="main">
         <TopBar />
+        {IS_DEMO && (
+          <div className="announcement demo-ribbon" role="status">
+            <span>
+              You’re in the Groat demo. Sample data, kept on this device only.{' '}
+              <a href={MAIN_URL} className="link-btn inline">
+                Open a real account
+              </a>
+            </span>
+          </div>
+        )}
         <Announcement />
         <main className="content" id="content">
           <Outlet />
         </main>
-        <footer className="app-foot">Lumo is a Larp Bank, a banking app for live-action roleplay. It is not a real bank: no real accounts, cards, money or payments. Stock prices are real, the euros used to trade them are not.</footer>
+        <footer className="app-foot">Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank: no real accounts, cards, money or payments. Stock prices are real, the euros used to trade them are not.</footer>
       </div>
       <nav className="bottom-nav" aria-label="Main">
         {nav.filter((n) => n.mobile !== false).map(({ to, label, icon: Icon, end }) => (

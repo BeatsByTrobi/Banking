@@ -7,6 +7,7 @@ import { BankProvider, forfeitOpenBet, loadLocal, saveLocal } from '../store/Ban
 import { SyncProvider } from '../store/Sync'
 import { api, ApiError, type SiteSettings } from '../lib/api'
 import { STATE_VERSION } from '../data/seed'
+import { IS_DEMO } from '../edition'
 import type { BankState } from '../data/types'
 import { MarketProvider } from '../store/Market'
 import { createFreshState, createSeedState } from '../data/seed'
@@ -19,7 +20,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { ready, isAuthenticated, isLocked, user } = useAuth()
   const location = useLocation()
   if (!ready) return <Splash />
-  if (!isAuthenticated) return <Navigate to={location.pathname === '/' ? '/welcome' : '/login'} replace state={{ from: location.pathname + location.search }} />
+  if (!isAuthenticated) return <Navigate to={!IS_DEMO && location.pathname === '/' ? '/welcome' : '/login'} replace state={{ from: location.pathname + location.search }} />
   if (user!.role === 'admin') return <Navigate to="/admin" replace />
   if (isLocked) return <LockScreen />
   return (
@@ -116,7 +117,7 @@ function LockScreen() {
     <div className="lock-screen">
       <div className="lock-card">
         <Avatar name={`${user?.firstName} ${user?.lastName}`} size={64} />
-        <h1>Lumo is locked</h1>
+        <h1>Groat is locked</h1>
         <p className="muted">Enter the passcode for {user?.email}</p>
         <Passcode
           error={error}

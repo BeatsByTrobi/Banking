@@ -1,12 +1,16 @@
-// Larp Bank API. Mounted at /api by the dev server (Vite plugin) and by server/index.mjs.
+// Groat API. Mounted at /api by the dev server (Vite plugin) and by server/index.mjs.
 //
 // Players sign in with email + 4-digit passcode, admins with email + password.
 // Each player's bank state is written by their own client; admins never edit it
 // directly but queue "grants" (balance adjustments) that the client applies.
+// All SQL goes through prepared statements.
 
 import { randomBytes } from 'node:crypto'
-import { audit, checkSecret, db, ensureAdmin, hashSecret, id, save } from './db.mjs'
+import {
+  audit, checkSecret, db, DEFAULT_LANDING, DEFAULT_SETTINGS, emailHash, emailHint, ensureAdmin, getKv, hashSecret, importLegacyJson, newId, normEmail, now, setKv, tokenHash, tx,
+} from './db.mjs'
 
+importLegacyJson()
 ensureAdmin()
 
 const SESSION_DAYS = 30
@@ -29,6 +33,7 @@ function send(res, status, body) {
   res.statusCode = status
   res.setHeader('content-type', 'application/json')
   res.setHeader('cache-control', 'no-store')
+  res.setHeader('x-content-type-options', 'nosniff')
   res.end(JSON.stringify(body ?? {}))
 }
 
@@ -49,35 +54,45 @@ async function readBody(req) {
 }
 
 const str = (v, max = 5000) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
-const normEmail = (e) => str(e, 200).toLowerCase()
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
+const settings = () => getKv('settings', DEFAULT_SETTINGS)
 
 function publicUser(u) {
-  const handle = '@' + (u.firstName + u.lastName).toLowerCase().replace(/[^a-z0-9]/g, '')
-  return { id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email, handle, role: u.role, status: u.status, createdAt: u.createdAt }
+  const handle = '@' + (u.first_name + u.last_name).toLowerCase().replace(/[^a-z0-9]/g, '')
+  return { id: u.id, firstName: u.first_name, lastName: u.last_name, email: u.email_hint, handle, role: u.role, status: u.status, createdAt: u.created_at, lastSeenAt: u.last_seen_at ?? null }
+}
+
+const q = {
+  userById: db.prepare('SELECT * FROM users WHERE id = ?'),
+  userByEmail: db.prepare('SELECT * FROM users WHERE email_hash = ?'),
+  touch: db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?'),
+  session: db.prepare('SELECT * FROM sessions WHERE token_hash = ?'),
+  addSession: db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)'),
+  dropSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
+  dropUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
+  expireSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
+  setSecret: db.prepare('UPDATE users SET secret_salt = ?, secret_hash = ?, peppered = 1 WHERE id = ?'),
+  bank: db.prepare('SELECT state, saved_at FROM banks WHERE user_id = ?'),
+  saveBank: db.prepare('INSERT INTO banks (user_id, state, saved_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, saved_at = excluded.saved_at'),
 }
 
 function startSession(user) {
   const token = randomBytes(24).toString('base64url')
-  db.sessions[token] = { userId: user.id, expiresAt: Date.now() + SESSION_DAYS * 86_400_000 }
-  user.lastSeenAt = new Date().toISOString()
-  save()
-  return { token, user: publicUser(user) }
+  q.expireSessions.run(Date.now())
+  q.addSession.run(tokenHash(token), user.id, Date.now() + SESSION_DAYS * 86_400_000)
+  q.touch.run(now(), user.id)
+  return { token, user: publicUser(q.userById.get(user.id)) }
 }
 
 function authed(req, role) {
   const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')
-  const s = token && db.sessions[token]
-  if (!s || s.expiresAt < Date.now()) fail(401, 'Please sign in again')
-  const user = db.users.find((u) => u.id === s.userId)
+  const s = token && q.session.get(tokenHash(token))
+  if (!s || s.expires_at < Date.now()) fail(401, 'Please sign in again')
+  const user = q.userById.get(s.user_id)
   if (!user) fail(401, 'Account no longer exists')
   if (user.status === 'suspended') fail(403, 'This account is suspended')
   if (role && user.role !== role) fail(403, 'Not allowed')
-  const now = Date.now()
-  if (!user.lastSeenAt || now - Date.parse(user.lastSeenAt) > 60_000) {
-    user.lastSeenAt = new Date(now).toISOString()
-    save()
-  }
+  if (!user.last_seen_at || Date.now() - Date.parse(user.last_seen_at) > 60_000) q.touch.run(now(), user.id)
   return { user, token }
 }
 
@@ -95,39 +110,92 @@ function failedAttempt(key) {
   attempts.set(key, a)
 }
 
-/** Summary of a stored bank state for admin views. */
+/** Check a password/passcode; upgrade legacy (unpeppered) hashes on success. */
+function verify(user, secret) {
+  const ok = checkSecret(secret, user.secret_salt, user.secret_hash, user.peppered)
+  if (ok && !user.peppered) {
+    const { salt, hash } = hashSecret(secret)
+    q.setSecret.run(salt, hash, user.id)
+  }
+  return ok
+}
+
+const parseBank = (row) => (row ? JSON.parse(row.state) : null)
+
 function bankSummary(userId) {
-  const s = db.banks[userId]
-  if (!s) return { balance: null, accounts: [], holdings: [], transactions: [], updatedAt: null }
-  const eur = s.accounts?.find((a) => a.id === 'acc-eur')
+  const row = q.bank.get(userId)
+  const s = parseBank(row)
+  if (!s) return { balance: null, accounts: [], holdings: [], transactions: [], casinoNet: 0, quests: 0, updatedAt: null }
   return {
-    balance: eur?.balance ?? 0,
+    balance: s.accounts?.find((a) => a.id === 'acc-eur')?.balance ?? 0,
     accounts: (s.accounts ?? []).map((a) => ({ name: a.name, currency: a.currency, balance: a.balance })),
     holdings: (s.holdings ?? []).map((h) => ({ symbol: h.symbol, name: h.name, quantity: h.quantity, costEur: h.costEur })),
     transactions: (s.transactions ?? []).slice(0, 25),
     casinoNet: (s.transactions ?? []).filter((t) => t.category === 'casino').reduce((a, t) => a + t.amount, 0),
-    updatedAt: s.savedAt ?? null,
+    quests: (s.quests?.claimed ?? []).length,
+    updatedAt: row.saved_at,
   }
 }
 
+/* --------------------------------------------------------- notifications */
+
+const qn = {
+  insert: db.prepare('INSERT INTO notifications (id, kind, title, body, link, audience, created_at, by_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+  target: db.prepare('INSERT OR IGNORE INTO notification_targets (notification_id, user_id) VALUES (?, ?)'),
+  forUser: db.prepare(`
+    SELECT n.*, EXISTS (SELECT 1 FROM notification_reads r WHERE r.user_id = ? AND r.notification_id = n.id) AS is_read
+    FROM notifications n
+    WHERE (n.audience = 'all' AND n.created_at >= ?) OR EXISTS (SELECT 1 FROM notification_targets t WHERE t.notification_id = n.id AND t.user_id = ?)
+    ORDER BY n.created_at DESC LIMIT 100`),
+  read: db.prepare('INSERT OR IGNORE INTO notification_reads (user_id, notification_id) VALUES (?, ?)'),
+}
+
+function notify({ title, body = '', audience, kind = 'notification', link = null, by = null }) {
+  const id = newId('n')
+  tx(() => {
+    qn.insert.run(id, kind, title, body, link, audience === 'all' ? 'all' : 'some', now(), by)
+    if (audience !== 'all') for (const uid of audience) qn.target.run(id, uid)
+  })
+  return id
+}
+
 function notificationsFor(user) {
-  const reads = new Set(db.reads[user.id] ?? [])
-  return db.notifications
-    .filter((n) => (n.audience === 'all' ? n.createdAt >= user.createdAt : n.audience.includes(user.id)))
-    .slice(0, 100)
-    .map((n) => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, link: n.link ?? null, createdAt: n.createdAt, read: reads.has(n.id) }))
+  return qn.forUser.all(user.id, user.created_at, user.id).map((n) => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, link: n.link, createdAt: n.created_at, read: !!n.is_read }))
 }
 
-function notify({ title, body, audience, kind = 'notification', link = null, by }) {
-  const n = { id: id('n'), kind, title, body, link, audience, createdAt: new Date().toISOString(), by }
-  db.notifications.unshift(n)
-  db.notifications.length = Math.min(db.notifications.length, 2000)
-  save()
-  return n
+const publicNews = (n, full = false) => ({ id: n.id, title: n.title, summary: n.summary, ...(full ? { body: n.body } : {}), pinned: !!n.pinned, publishedAt: n.published_at })
+const adminNews = (n) => ({ ...publicNews(n, true), createdAt: n.created_at, updatedAt: n.updated_at })
+
+/* -------------------------------------------------------------- tickets */
+
+const CATEGORIES = ['account', 'payments', 'casino', 'markets', 'quests', 'other']
+const qt = {
+  insert: db.prepare('INSERT INTO tickets (id, user_id, subject, category, status, created_at, updated_at, unread_admin, unread_player) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+  message: db.prepare('INSERT INTO ticket_messages (id, ticket_id, author_id, author_role, body, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
+  byId: db.prepare('SELECT * FROM tickets WHERE id = ?'),
+  forUser: db.prepare('SELECT * FROM tickets WHERE user_id = ? ORDER BY updated_at DESC'),
+  messages: db.prepare('SELECT * FROM ticket_messages WHERE ticket_id = ? ORDER BY created_at ASC'),
+  lastMessage: db.prepare('SELECT body, author_role FROM ticket_messages WHERE ticket_id = ? ORDER BY created_at DESC LIMIT 1'),
+  update: db.prepare('UPDATE tickets SET status = ?, updated_at = ?, unread_admin = ?, unread_player = ? WHERE id = ?'),
 }
 
-const publicNews = (n, full = false) => ({ id: n.id, title: n.title, summary: n.summary, ...(full ? { body: n.body } : {}), pinned: !!n.pinned, publishedAt: n.publishedAt })
-const sortNews = (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')
+function ticketView(t, withMessages = false) {
+  const last = qt.lastMessage.get(t.id)
+  const u = q.userById.get(t.user_id)
+  return {
+    id: t.id,
+    subject: t.subject,
+    category: t.category,
+    status: t.status,
+    createdAt: t.created_at,
+    updatedAt: t.updated_at,
+    unreadAdmin: !!t.unread_admin,
+    unreadPlayer: !!t.unread_player,
+    preview: last ? `${last.author_role === 'admin' ? 'Support: ' : ''}${last.body.slice(0, 120)}` : '',
+    player: u ? { id: u.id, name: `${u.first_name} ${u.last_name}`, email: u.email_hint } : null,
+    ...(withMessages ? { messages: qt.messages.all(t.id).map((m) => ({ id: m.id, role: m.author_role, body: m.body, createdAt: m.created_at })) } : {}),
+  }
+}
 
 /* ------------------------------------------------------------------- routes */
 
@@ -135,85 +203,81 @@ const routes = []
 const route = (method, pattern, handler) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`), handler })
 
 // Public ---------------------------------------------------------------------
-route('GET', '/public/site', () => ({ settings: db.settings, landing: db.landing }))
+route('GET', '/public/site', () => ({ settings: settings(), landing: getKv('landing', DEFAULT_LANDING) }))
 route('GET', '/public/news', ({ url }) => {
   const limit = Math.min(50, Number(url.searchParams.get('limit')) || 20)
-  return db.news.filter((n) => n.publishedAt).sort(sortNews).slice(0, limit).map((n) => publicNews(n))
+  return db.prepare('SELECT * FROM news WHERE published_at IS NOT NULL ORDER BY pinned DESC, published_at DESC LIMIT ?').all(limit).map((n) => publicNews(n))
 })
 route('GET', '/public/news/:id', ({ params }) => {
-  const n = db.news.find((x) => x.id === params.id && x.publishedAt)
+  const n = db.prepare('SELECT * FROM news WHERE id = ? AND published_at IS NOT NULL').get(params.id)
   if (!n) fail(404, 'Article not found')
   return publicNews(n, true)
 })
 
 // Auth -----------------------------------------------------------------------
-route('POST', '/auth/signup', async ({ body }) => {
-  if (!db.settings.signupsOpen) fail(403, 'Sign-ups are closed at the moment')
+route('POST', '/auth/signup', ({ body }) => {
+  if (!settings().signupsOpen) fail(403, 'Sign-ups are closed at the moment')
   const firstName = str(body.firstName, 30)
   const lastName = str(body.lastName, 30)
-  const email = normEmail(body.email)
+  const email = normEmail(str(body.email, 200))
   if (!firstName || !lastName) fail(400, 'Enter your first and last name.')
   if (!validEmail(email)) fail(400, 'Enter a valid email address.')
   if (!/^\d{4}$/.test(String(body.passcode ?? ''))) fail(400, 'Choose a 4-digit passcode.')
-  if (db.users.some((u) => u.email === email)) fail(409, 'An account with this email already exists.')
-  const user = { id: id('u'), firstName, lastName, email, role: 'player', status: 'active', createdAt: new Date().toISOString(), ...hashSecret(body.passcode) }
-  db.users.push(user)
-  return startSession(user)
+  if (q.userByEmail.get(emailHash(email))) fail(409, 'An account with this email already exists.')
+  const { salt, hash } = hashSecret(body.passcode)
+  const id = newId('u')
+  db.prepare('INSERT INTO users (id, first_name, last_name, email_hash, email_hint, role, status, secret_salt, secret_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    id, firstName, lastName, emailHash(email), emailHint(email), 'player', 'active', salt, hash, now(),
+  )
+  return startSession(q.userById.get(id))
 })
 
-route('POST', '/auth/login', async ({ body }) => {
-  const email = normEmail(body.email)
-  throttle(email)
-  const user = db.users.find((u) => u.email === email)
-  if (!user || !checkSecret(body.secret ?? '', user.salt, user.hash)) {
-    failedAttempt(email)
+route('POST', '/auth/login', ({ body }) => {
+  const key = emailHash(str(body.email, 200))
+  throttle(key)
+  const user = q.userByEmail.get(key)
+  if (!user || !verify(user, String(body.secret ?? ''))) {
+    failedAttempt(key)
     fail(401, 'Email or passcode is incorrect.')
   }
   if (body.admin && user.role !== 'admin') fail(403, 'This is not an admin account')
   if (!body.admin && user.role === 'admin') fail(403, 'Admins sign in at the admin dashboard')
   if (user.status === 'suspended') fail(403, 'This account is suspended. Contact your game organisers.')
-  attempts.delete(email)
+  attempts.delete(key)
   return startSession(user)
 })
 
-route('POST', '/auth/verify', async ({ req, body }) => {
+route('POST', '/auth/verify', ({ req, body }) => {
   const { user } = authed(req)
-  throttle(user.email)
-  if (!checkSecret(body.secret ?? '', user.salt, user.hash)) {
-    failedAttempt(user.email)
+  throttle(user.email_hash)
+  if (!verify(user, String(body.secret ?? ''))) {
+    failedAttempt(user.email_hash)
     fail(401, 'Incorrect passcode.')
   }
-  attempts.delete(user.email)
+  attempts.delete(user.email_hash)
   return { ok: true }
 })
 
 route('POST', '/auth/logout', ({ req }) => {
-  const token = (req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')
-  delete db.sessions[token]
-  save()
+  q.dropSession.run(tokenHash((req.headers.authorization ?? '').replace(/^Bearer\s+/i, '')))
   return { ok: true }
 })
 
 // Player ---------------------------------------------------------------------
-route('GET', '/me', ({ req }) => ({ user: publicUser(authed(req).user), settings: db.settings }))
+route('GET', '/me', ({ req }) => ({ user: publicUser(authed(req).user), settings: settings() }))
 
 route('DELETE', '/me', ({ req }) => {
   const { user } = authed(req, 'player')
-  db.users = db.users.filter((u) => u.id !== user.id)
-  delete db.banks[user.id]
-  delete db.reads[user.id]
-  for (const [t, s] of Object.entries(db.sessions)) if (s.userId === user.id) delete db.sessions[t]
-  save()
+  db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
   return { ok: true }
 })
 
-route('GET', '/bank', ({ req }) => ({ state: db.banks[authed(req, 'player').user.id] ?? null, settings: db.settings }))
+route('GET', '/bank', ({ req }) => ({ state: parseBank(q.bank.get(authed(req, 'player').user.id)), settings: settings() }))
 
 route('PUT', '/bank', ({ req, body }) => {
   const { user } = authed(req, 'player')
   if (!body.state || typeof body.state !== 'object' || !Array.isArray(body.state.accounts)) fail(400, 'Invalid bank state')
-  db.banks[user.id] = { ...body.state, savedAt: new Date().toISOString() }
-  save()
+  q.saveBank.run(user.id, JSON.stringify(body.state), now())
   return { ok: true }
 })
 
@@ -221,70 +285,146 @@ route('GET', '/sync', ({ req }) => {
   const { user } = authed(req, 'player')
   return {
     notifications: notificationsFor(user),
-    grants: db.grants.filter((g) => g.userId === user.id),
-    settings: db.settings,
+    grants: db.prepare('SELECT id, amount, reason, created_at AS createdAt FROM grants WHERE user_id = ?').all(user.id),
+    unreadTickets: db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE user_id = ? AND unread_player = 1').get(user.id).c,
+    settings: settings(),
   }
 })
 
 route('POST', '/grants/ack', ({ req, body }) => {
   const { user } = authed(req, 'player')
-  const ids = new Set(Array.isArray(body.ids) ? body.ids : [])
-  db.grants = db.grants.filter((g) => !(g.userId === user.id && ids.has(g.id)))
-  save()
+  const del = db.prepare('DELETE FROM grants WHERE id = ? AND user_id = ?')
+  tx(() => {
+    for (const id of Array.isArray(body.ids) ? body.ids : []) del.run(String(id), user.id)
+  })
   return { ok: true }
 })
 
 route('POST', '/notifications/read', ({ req, body }) => {
   const { user } = authed(req, 'player')
-  const ids = body.all ? notificationsFor(user).map((n) => n.id) : Array.isArray(body.ids) ? body.ids : []
-  db.reads[user.id] = [...new Set([...(db.reads[user.id] ?? []), ...ids])].slice(-3000)
-  save()
+  const ids = body.all ? notificationsFor(user).map((n) => n.id) : Array.isArray(body.ids) ? body.ids.map(String) : []
+  tx(() => {
+    for (const id of ids) qn.read.run(user.id, id)
+  })
   return { ok: true }
 })
 
 route('GET', '/newsletters', ({ req }) => {
   authed(req, 'player')
-  return db.newsletters.map((n) => ({ id: n.id, subject: n.subject, body: n.body, sentAt: n.sentAt }))
+  return db.prepare('SELECT id, subject, body, sent_at AS sentAt FROM newsletters ORDER BY sent_at DESC').all()
+})
+
+// Support (player) -------------------------------------------------------------
+route('GET', '/support/tickets', ({ req }) => {
+  const { user } = authed(req, 'player')
+  return qt.forUser.all(user.id).map((t) => ticketView(t))
+})
+
+route('POST', '/support/tickets', ({ req, body }) => {
+  const { user } = authed(req, 'player')
+  const subject = str(body.subject, 120) || fail(400, 'Add a subject')
+  const message = str(body.message, 4000) || fail(400, 'Describe what you need help with')
+  const category = CATEGORIES.includes(body.category) ? body.category : 'other'
+  const open = db.prepare("SELECT COUNT(*) AS c FROM tickets WHERE user_id = ? AND status != 'closed'").get(user.id).c
+  if (open >= 5) fail(429, 'You already have 5 open tickets. Close one or wait for an answer.')
+  const id = newId('t')
+  tx(() => {
+    qt.insert.run(id, user.id, subject, category, 'open', now(), now(), 1, 0)
+    qt.message.run(newId('m'), id, user.id, 'player', message, now())
+  })
+  return ticketView(qt.byId.get(id), true)
+})
+
+const ownTicket = (user, id) => {
+  const t = qt.byId.get(id)
+  if (!t || t.user_id !== user.id) fail(404, 'Ticket not found')
+  return t
+}
+
+route('GET', '/support/tickets/:id', ({ req, params }) => {
+  const { user } = authed(req, 'player')
+  const t = ownTicket(user, params.id)
+  if (t.unread_player) qt.update.run(t.status, t.updated_at, t.unread_admin, 0, t.id)
+  return ticketView(qt.byId.get(t.id), true)
+})
+
+route('POST', '/support/tickets/:id/messages', ({ req, params, body }) => {
+  const { user } = authed(req, 'player')
+  const t = ownTicket(user, params.id)
+  const text = str(body.body, 4000) || fail(400, 'Write a message')
+  tx(() => {
+    qt.message.run(newId('m'), t.id, user.id, 'player', text, now())
+    qt.update.run('open', now(), 1, 0, t.id)
+  })
+  return ticketView(qt.byId.get(t.id), true)
+})
+
+route('POST', '/support/tickets/:id/close', ({ req, params }) => {
+  const { user } = authed(req, 'player')
+  const t = ownTicket(user, params.id)
+  qt.update.run('closed', now(), t.unread_admin, 0, t.id)
+  return ticketView(qt.byId.get(t.id), true)
 })
 
 // Admin ----------------------------------------------------------------------
 const admin = (req) => authed(req, 'admin').user
-const players = () => db.users.filter((u) => u.role === 'player')
+const findPlayer = (id) => db.prepare("SELECT * FROM users WHERE id = ? AND role = 'player'").get(id) ?? fail(404, 'Player not found')
+const balanceOf = (userId) => parseBank(q.bank.get(userId))?.accounts?.find((a) => a.id === 'acc-eur')?.balance ?? null
 
 route('GET', '/admin/overview', ({ req }) => {
   admin(req)
-  const now = Date.now()
-  const ps = players()
-  const balances = ps.map((u) => db.banks[u.id]?.accounts?.find((a) => a.id === 'acc-eur')?.balance ?? 0)
-  const casino = ps.reduce((sum, u) => sum + (db.banks[u.id]?.transactions ?? []).filter((t) => t.category === 'casino').reduce((a, t) => a + t.amount, 0), 0)
-  return {
-    players: ps.length,
-    active24h: ps.filter((u) => u.lastSeenAt && now - Date.parse(u.lastSeenAt) < 86_400_000).length,
-    newThisWeek: ps.filter((u) => now - Date.parse(u.createdAt) < 7 * 86_400_000).length,
-    suspended: ps.filter((u) => u.status === 'suspended').length,
-    moneySupply: balances.reduce((a, b) => a + b, 0),
-    casinoNet: casino,
-    newsPublished: db.news.filter((n) => n.publishedAt).length,
-    notificationsSent: db.notifications.length,
-    recentPlayers: ps.slice(-6).reverse().map((u) => ({ ...publicUser(u), balance: db.banks[u.id]?.accounts?.find((a) => a.id === 'acc-eur')?.balance ?? null })),
-    audit: db.audit.slice(0, 12).map((a) => ({ ...a, admin: db.users.find((u) => u.id === a.adminId)?.email ?? 'removed' })),
+  const players = db.prepare("SELECT * FROM users WHERE role = 'player'").all()
+  const nowMs = Date.now()
+  let moneySupply = 0
+  let casinoNet = 0
+  for (const p of players) {
+    const s = parseBank(q.bank.get(p.id))
+    moneySupply += s?.accounts?.find((a) => a.id === 'acc-eur')?.balance ?? 0
+    casinoNet += (s?.transactions ?? []).filter((t) => t.category === 'casino').reduce((a, t) => a + t.amount, 0)
   }
+  return {
+    players: players.length,
+    active24h: players.filter((u) => u.last_seen_at && nowMs - Date.parse(u.last_seen_at) < 86_400_000).length,
+    newThisWeek: players.filter((u) => nowMs - Date.parse(u.created_at) < 7 * 86_400_000).length,
+    suspended: players.filter((u) => u.status === 'suspended').length,
+    moneySupply,
+    casinoNet,
+    openTickets: db.prepare("SELECT COUNT(*) AS c FROM tickets WHERE status != 'closed'").get().c,
+    newsPublished: db.prepare('SELECT COUNT(*) AS c FROM news WHERE published_at IS NOT NULL').get().c,
+    notificationsSent: db.prepare('SELECT COUNT(*) AS c FROM notifications').get().c,
+    recentPlayers: players.slice(-6).reverse().map((u) => ({ ...publicUser(u), balance: balanceOf(u.id) })),
+    audit: db
+      .prepare('SELECT a.*, u.email_hint FROM audit a LEFT JOIN users u ON u.id = a.admin_id ORDER BY a.id DESC LIMIT 12')
+      .all()
+      .map((a) => ({ at: a.at, action: a.action, detail: a.detail, admin: a.email_hint ?? 'removed' })),
+  }
+})
+
+route('GET', '/admin/badges', ({ req }) => {
+  admin(req)
+  return { tickets: db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE unread_admin = 1').get().c }
 })
 
 route('GET', '/admin/users', ({ req, url }) => {
   admin(req)
-  const q = (url.searchParams.get('q') ?? '').toLowerCase()
-  return players()
-    .filter((u) => !q || `${u.firstName} ${u.lastName} ${u.email}`.toLowerCase().includes(q))
-    .map((u) => ({ ...publicUser(u), lastSeenAt: u.lastSeenAt ?? null, balance: bankSummary(u.id).balance, pendingGrants: db.grants.filter((g) => g.userId === u.id).length }))
+  const term = str(url.searchParams.get('q') ?? '', 200).toLowerCase()
+  // A full email address is matched through its hash; anything else by name.
+  const rows = validEmail(term)
+    ? db.prepare("SELECT * FROM users WHERE role = 'player' AND email_hash = ?").all(emailHash(term))
+    : db.prepare("SELECT * FROM users WHERE role = 'player' AND (? = '' OR lower(first_name || ' ' || last_name) LIKE ? OR email_hint LIKE ?) ORDER BY created_at DESC").all(term, `%${term}%`, `%${term}%`)
+  const pending = db.prepare('SELECT COUNT(*) AS c FROM grants WHERE user_id = ?')
+  return rows.map((u) => ({ ...publicUser(u), balance: balanceOf(u.id), pendingGrants: pending.get(u.id).c }))
 })
-
-const findPlayer = (uid) => players().find((u) => u.id === uid) ?? fail(404, 'Player not found')
 
 route('GET', '/admin/users/:id', ({ req, params }) => {
   admin(req)
   const u = findPlayer(params.id)
-  return { user: { ...publicUser(u), lastSeenAt: u.lastSeenAt ?? null }, bank: bankSummary(u.id), grants: db.grants.filter((g) => g.userId === u.id) }
+  return {
+    user: publicUser(u),
+    bank: bankSummary(u.id),
+    grants: db.prepare('SELECT id, amount, reason, created_at AS createdAt FROM grants WHERE user_id = ?').all(u.id),
+    tickets: qt.forUser.all(u.id).map((t) => ticketView(t)),
+  }
 })
 
 route('POST', '/admin/users/:id/grant', ({ req, params, body }) => {
@@ -292,11 +432,11 @@ route('POST', '/admin/users/:id/grant', ({ req, params, body }) => {
   const u = findPlayer(params.id)
   const amount = Math.round(Number(body.amount) * 100) / 100
   if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 1_000_000) fail(400, 'Enter an amount between -1,000,000 and 1,000,000')
-  const reason = str(body.reason, 120) || (amount > 0 ? 'Payment from Larp Bank' : 'Charge by Larp Bank')
-  const g = { id: id('g'), userId: u.id, amount, reason, createdAt: new Date().toISOString() }
-  db.grants.push(g)
+  const reason = str(body.reason, 120) || (amount > 0 ? 'Payment from Groat' : 'Charge by Groat')
+  const g = { id: newId('g'), userId: u.id, amount, reason, createdAt: now() }
+  db.prepare('INSERT INTO grants (id, user_id, amount, reason, created_at) VALUES (?, ?, ?, ?, ?)').run(g.id, u.id, amount, reason, g.createdAt)
   if (body.notify !== false) notify({ title: amount > 0 ? 'Money received' : 'Balance adjusted', body: `${reason}: ${amount > 0 ? '+' : '−'}€${Math.abs(amount).toFixed(2)}`, audience: [u.id], by: a.id })
-  audit(a.id, 'grant', `${u.email} ${amount > 0 ? '+' : ''}${amount} (${reason})`)
+  audit(a.id, 'grant', `${u.first_name} ${u.last_name} ${amount > 0 ? '+' : ''}${amount} (${reason})`)
   return g
 })
 
@@ -304,160 +444,209 @@ route('POST', '/admin/users/:id/status', ({ req, params, body }) => {
   const a = admin(req)
   const u = findPlayer(params.id)
   if (!['active', 'suspended'].includes(body.status)) fail(400, 'Unknown status')
-  u.status = body.status
-  if (u.status === 'suspended') for (const [t, s] of Object.entries(db.sessions)) if (s.userId === u.id) delete db.sessions[t]
-  audit(a.id, body.status === 'suspended' ? 'suspend' : 'reactivate', u.email)
-  return publicUser(u)
+  db.prepare('UPDATE users SET status = ? WHERE id = ?').run(body.status, u.id)
+  if (body.status === 'suspended') q.dropUserSessions.run(u.id)
+  audit(a.id, body.status === 'suspended' ? 'suspend' : 'reactivate', `${u.first_name} ${u.last_name}`)
+  return publicUser(q.userById.get(u.id))
 })
 
 route('POST', '/admin/users/:id/passcode', ({ req, params, body }) => {
   const a = admin(req)
   const u = findPlayer(params.id)
   if (!/^\d{4}$/.test(String(body.passcode ?? ''))) fail(400, 'Passcodes are 4 digits')
-  Object.assign(u, hashSecret(body.passcode))
-  audit(a.id, 'reset-passcode', u.email)
+  const { salt, hash } = hashSecret(body.passcode)
+  q.setSecret.run(salt, hash, u.id)
+  q.dropUserSessions.run(u.id)
+  audit(a.id, 'reset-passcode', `${u.first_name} ${u.last_name}`)
   return { ok: true }
 })
 
 route('DELETE', '/admin/users/:id', ({ req, params }) => {
   const a = admin(req)
   const u = findPlayer(params.id)
-  db.users = db.users.filter((x) => x.id !== u.id)
-  delete db.banks[u.id]
-  delete db.reads[u.id]
-  db.grants = db.grants.filter((g) => g.userId !== u.id)
-  for (const [t, s] of Object.entries(db.sessions)) if (s.userId === u.id) delete db.sessions[t]
-  audit(a.id, 'delete-player', u.email)
+  db.prepare('DELETE FROM users WHERE id = ?').run(u.id)
+  audit(a.id, 'delete-player', `${u.first_name} ${u.last_name}`)
   return { ok: true }
 })
 
 // News CMS
 route('GET', '/admin/news', ({ req }) => {
   admin(req)
-  return [...db.news].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return db.prepare('SELECT * FROM news ORDER BY updated_at DESC').all().map(adminNews)
 })
 
-function writeNews(n, body) {
-  n.title = str(body.title, 140) || fail(400, 'Give the article a title')
-  n.summary = str(body.summary, 300)
-  n.body = str(body.body, 20000)
-  n.pinned = !!body.pinned
-  if (body.published && !n.publishedAt) n.publishedAt = new Date().toISOString()
-  if (!body.published) n.publishedAt = null
-  n.updatedAt = new Date().toISOString()
+function newsFields(body, current) {
+  const title = str(body.title, 140) || fail(400, 'Give the article a title')
+  const publishedAt = body.published ? current?.published_at ?? now() : null
+  return { title, summary: str(body.summary, 300), body: str(body.body, 20000), pinned: body.pinned ? 1 : 0, publishedAt }
 }
 
 route('POST', '/admin/news', ({ req, body }) => {
   const a = admin(req)
-  const n = { id: id('a'), createdAt: new Date().toISOString(), authorId: a.id }
-  writeNews(n, body)
-  db.news.push(n)
-  if (n.publishedAt && body.notify) notify({ kind: 'news', title: n.title, body: n.summary || 'New article from the bank', link: `/news/${n.id}`, audience: 'all', by: a.id })
-  audit(a.id, 'news-create', n.title)
-  return n
+  const f = newsFields(body)
+  const id = newId('a')
+  db.prepare('INSERT INTO news (id, title, summary, body, pinned, published_at, created_at, updated_at, author_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, f.title, f.summary, f.body, f.pinned, f.publishedAt, now(), now(), a.id)
+  if (f.publishedAt && body.notify) notify({ kind: 'news', title: f.title, body: f.summary || 'New article from the bank', link: `/news/${id}`, audience: 'all', by: a.id })
+  audit(a.id, 'news-create', f.title)
+  return adminNews(db.prepare('SELECT * FROM news WHERE id = ?').get(id))
 })
 
 route('PUT', '/admin/news/:id', ({ req, params, body }) => {
   const a = admin(req)
-  const n = db.news.find((x) => x.id === params.id) ?? fail(404, 'Article not found')
-  const wasPublished = !!n.publishedAt
-  writeNews(n, body)
-  if (n.publishedAt && !wasPublished && body.notify) notify({ kind: 'news', title: n.title, body: n.summary || 'New article from the bank', link: `/news/${n.id}`, audience: 'all', by: a.id })
-  audit(a.id, 'news-update', n.title)
-  save()
-  return n
+  const cur = db.prepare('SELECT * FROM news WHERE id = ?').get(params.id) ?? fail(404, 'Article not found')
+  const f = newsFields(body, cur)
+  db.prepare('UPDATE news SET title = ?, summary = ?, body = ?, pinned = ?, published_at = ?, updated_at = ? WHERE id = ?').run(f.title, f.summary, f.body, f.pinned, f.publishedAt, now(), cur.id)
+  if (f.publishedAt && !cur.published_at && body.notify) notify({ kind: 'news', title: f.title, body: f.summary || 'New article from the bank', link: `/news/${cur.id}`, audience: 'all', by: a.id })
+  audit(a.id, 'news-update', f.title)
+  return adminNews(db.prepare('SELECT * FROM news WHERE id = ?').get(cur.id))
 })
 
 route('DELETE', '/admin/news/:id', ({ req, params }) => {
   const a = admin(req)
-  const n = db.news.find((x) => x.id === params.id) ?? fail(404, 'Article not found')
-  db.news = db.news.filter((x) => x.id !== n.id)
-  audit(a.id, 'news-delete', n.title)
+  const cur = db.prepare('SELECT * FROM news WHERE id = ?').get(params.id) ?? fail(404, 'Article not found')
+  db.prepare('DELETE FROM news WHERE id = ?').run(cur.id)
+  audit(a.id, 'news-delete', cur.title)
   return { ok: true }
 })
 
 // Notifications
 route('GET', '/admin/notifications', ({ req }) => {
   admin(req)
-  const ps = players()
-  return db.notifications.slice(0, 100).map((n) => {
-    const audience = n.audience === 'all' ? ps.filter((u) => u.createdAt <= n.createdAt) : ps.filter((u) => n.audience.includes(u.id))
-    const read = audience.filter((u) => (db.reads[u.id] ?? []).includes(n.id)).length
-    return { ...n, audienceLabel: n.audience === 'all' ? 'All players' : audience.map((u) => `${u.firstName} ${u.lastName}`).join(', ') || 'Removed players', recipients: audience.length, read }
-  })
+  const players = db.prepare("SELECT id, first_name, last_name, created_at FROM users WHERE role = 'player'").all()
+  const targets = db.prepare('SELECT u.id, u.first_name, u.last_name FROM notification_targets t JOIN users u ON u.id = t.user_id WHERE t.notification_id = ?')
+  const reads = db.prepare('SELECT user_id FROM notification_reads WHERE notification_id = ?')
+  return db
+    .prepare('SELECT * FROM notifications ORDER BY created_at DESC LIMIT 100')
+    .all()
+    .map((n) => {
+      const audience = n.audience === 'all' ? players.filter((u) => u.created_at <= n.created_at) : targets.all(n.id)
+      const readers = new Set(reads.all(n.id).map((r) => r.user_id))
+      return {
+        id: n.id, kind: n.kind, title: n.title, body: n.body, link: n.link, createdAt: n.created_at,
+        audienceLabel: n.audience === 'all' ? 'All players' : audience.map((u) => `${u.first_name} ${u.last_name}`).join(', ') || 'Removed players',
+        recipients: audience.length,
+        read: audience.filter((u) => readers.has(u.id)).length,
+      }
+    })
 })
 
 route('POST', '/admin/notifications', ({ req, body }) => {
   const a = admin(req)
   const title = str(body.title, 120) || fail(400, 'Add a title')
-  const text = str(body.body, 2000)
   let audience = 'all'
   if (body.audience !== 'all') {
-    const ids = (Array.isArray(body.audience) ? body.audience : []).filter((x) => players().some((u) => u.id === x))
+    const ids = (Array.isArray(body.audience) ? body.audience : []).map(String).filter((id) => db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'player'").get(id))
     if (!ids.length) fail(400, 'Pick at least one player')
     audience = ids
   }
-  const link = str(body.link, 200) || null
-  const n = notify({ title, body: text, audience, link, by: a.id })
+  const id = notify({ title, body: str(body.body, 2000), audience, link: str(body.link, 200) || null, by: a.id })
   audit(a.id, 'notify', `${title} → ${audience === 'all' ? 'all players' : `${audience.length} player(s)`}`)
-  return n
+  return { id }
 })
 
 // Newsletters
 route('GET', '/admin/newsletters', ({ req }) => {
   admin(req)
-  return db.newsletters
+  return db.prepare('SELECT id, subject, body, sent_at AS sentAt, recipients FROM newsletters ORDER BY sent_at DESC').all()
 })
 
 route('POST', '/admin/newsletters', ({ req, body }) => {
   const a = admin(req)
   const subject = str(body.subject, 160) || fail(400, 'Add a subject')
   const text = str(body.body, 50000) || fail(400, 'Write the newsletter')
-  const n = { id: id('l'), subject, body: text, sentAt: new Date().toISOString(), recipients: players().length, by: a.id }
-  db.newsletters.unshift(n)
-  notify({ kind: 'newsletter', title: subject, body: text.split('\n').find((l) => l.trim())?.slice(0, 160) ?? '', link: `/inbox?letter=${n.id}`, audience: 'all', by: a.id })
+  const id = newId('l')
+  const recipients = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'player'").get().c
+  db.prepare('INSERT INTO newsletters (id, subject, body, sent_at, recipients, by_id) VALUES (?, ?, ?, ?, ?, ?)').run(id, subject, text, now(), recipients, a.id)
+  notify({ kind: 'newsletter', title: subject, body: text.split('\n').find((l) => l.trim())?.slice(0, 160) ?? '', link: `/inbox?letter=${id}`, audience: 'all', by: a.id })
   audit(a.id, 'newsletter', subject)
-  return n
+  return { id, subject, body: text, sentAt: now(), recipients }
+})
+
+// Support (admin)
+route('GET', '/admin/tickets', ({ req, url }) => {
+  admin(req)
+  const status = url.searchParams.get('status')
+  const rows = ['open', 'answered', 'closed'].includes(status)
+    ? db.prepare('SELECT * FROM tickets WHERE status = ? ORDER BY unread_admin DESC, updated_at DESC').all(status)
+    : db.prepare("SELECT * FROM tickets ORDER BY (status = 'closed'), unread_admin DESC, updated_at DESC").all()
+  return rows.map((t) => ticketView(t))
+})
+
+route('GET', '/admin/tickets/:id', ({ req, params }) => {
+  admin(req)
+  const t = qt.byId.get(params.id) ?? fail(404, 'Ticket not found')
+  if (t.unread_admin) qt.update.run(t.status, t.updated_at, 0, t.unread_player, t.id)
+  return ticketView(qt.byId.get(t.id), true)
+})
+
+route('POST', '/admin/tickets/:id/messages', ({ req, params, body }) => {
+  const a = admin(req)
+  const t = qt.byId.get(params.id) ?? fail(404, 'Ticket not found')
+  const text = str(body.body, 4000) || fail(400, 'Write a reply')
+  tx(() => {
+    qt.message.run(newId('m'), t.id, a.id, 'admin', text, now())
+    qt.update.run(body.close ? 'closed' : 'answered', now(), 0, 1, t.id)
+  })
+  notify({ title: `Support replied: ${t.subject}`, body: text.slice(0, 160), link: `/support?ticket=${t.id}`, audience: [t.user_id], by: a.id })
+  audit(a.id, 'ticket-reply', t.subject)
+  return ticketView(qt.byId.get(t.id), true)
+})
+
+route('POST', '/admin/tickets/:id/status', ({ req, params, body }) => {
+  const a = admin(req)
+  const t = qt.byId.get(params.id) ?? fail(404, 'Ticket not found')
+  if (!['open', 'answered', 'closed'].includes(body.status)) fail(400, 'Unknown status')
+  qt.update.run(body.status, now(), 0, t.unread_player, t.id)
+  audit(a.id, `ticket-${body.status}`, t.subject)
+  return ticketView(qt.byId.get(t.id), true)
 })
 
 // Landing page + settings
-route('GET', '/admin/landing', ({ req }) => (admin(req), db.landing))
+route('GET', '/admin/landing', ({ req }) => (admin(req), getKv('landing', DEFAULT_LANDING)))
 route('PUT', '/admin/landing', ({ req, body }) => {
   const a = admin(req)
-  db.landing = {
-    heroTitle: str(body.heroTitle, 120) || db.landing.heroTitle,
+  const cur = getKv('landing', DEFAULT_LANDING)
+  const next = {
+    heroTitle: str(body.heroTitle, 120) || cur.heroTitle,
     heroSubtitle: str(body.heroSubtitle, 500),
     ctaPrimary: str(body.ctaPrimary, 40) || 'Open an account',
     ctaSecondary: str(body.ctaSecondary, 40),
     features: (Array.isArray(body.features) ? body.features : []).slice(0, 8).map((f) => ({ icon: str(f.icon, 20) || 'wallet', title: str(f.title, 80), body: str(f.body, 400) })).filter((f) => f.title),
     faq: (Array.isArray(body.faq) ? body.faq : []).slice(0, 12).map((f) => ({ q: str(f.q, 200), a: str(f.a, 1000) })).filter((f) => f.q),
   }
-  audit(a.id, 'landing-update', db.landing.heroTitle)
-  return db.landing
+  setKv('landing', next)
+  audit(a.id, 'landing-update', next.heroTitle)
+  return next
 })
 
-route('GET', '/admin/settings', ({ req }) => (admin(req), db.settings))
+route('GET', '/admin/settings', ({ req }) => (admin(req), settings()))
 route('PUT', '/admin/settings', ({ req, body }) => {
   const a = admin(req)
+  const cur = settings()
   const num = (v, min, max, fallback) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v) * 100) / 100)) : fallback)
-  db.settings = {
-    uitkering: num(body.uitkering, 0, 100000, db.settings.uitkering),
-    startingBalance: num(body.startingBalance, 0, 1_000_000, db.settings.startingBalance),
+  const demoUrl = str(body.demoUrl, 200)
+  const next = {
+    uitkering: num(body.uitkering, 0, 100000, cur.uitkering),
+    startingBalance: num(body.startingBalance, 0, 1_000_000, cur.startingBalance),
     casinoEnabled: !!body.casinoEnabled,
     marketsEnabled: !!body.marketsEnabled,
+    gamesEnabled: !!body.gamesEnabled,
     signupsOpen: !!body.signupsOpen,
+    demoUrl: /^https?:\/\//.test(demoUrl) ? demoUrl : '',
     announcement: { active: !!body.announcement?.active, text: str(body.announcement?.text, 240) },
   }
-  audit(a.id, 'settings-update', JSON.stringify({ uitkering: db.settings.uitkering, startingBalance: db.settings.startingBalance }))
-  return db.settings
+  setKv('settings', next)
+  audit(a.id, 'settings-update', `uitkering ${next.uitkering}, start ${next.startingBalance}`)
+  return next
 })
 
 route('PUT', '/admin/password', ({ req, body }) => {
   const a = admin(req)
-  if (!checkSecret(body.current ?? '', a.salt, a.hash)) fail(401, 'Current password is incorrect')
+  if (!verify(a, String(body.current ?? ''))) fail(401, 'Current password is incorrect')
   if (String(body.next ?? '').length < 10) fail(400, 'Use at least 10 characters')
-  Object.assign(a, hashSecret(body.next))
-  audit(a.id, 'password-change', a.email)
+  const { salt, hash } = hashSecret(String(body.next))
+  q.setSecret.run(salt, hash, a.id)
+  audit(a.id, 'password-change', a.email_hint)
   return { ok: true }
 })
 
@@ -476,7 +665,7 @@ export async function handleApi(req, res) {
       return send(res, 200, result)
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.message })
-      console.error('[larp-bank] api error', e)
+      console.error('[groat] api error', e)
       return send(res, 500, { error: 'Something went wrong' })
     }
   }

@@ -104,6 +104,8 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   invest: 'Investments',
   savings: 'Savings',
   casino: 'Casino',
+  games: 'Minigames',
+  quests: 'Quest rewards',
 }
 
 /** Local calendar date as YYYY-MM-DD. */

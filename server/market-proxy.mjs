@@ -27,7 +27,7 @@ export async function handleMarketRequest(req, res) {
   if (!entry || Date.now() - entry.at > TTL_MS) {
     entry = {
       at: Date.now(),
-      result: fetch(target, { headers: { 'user-agent': 'Mozilla/5.0 (Lumo demo bank)', accept: 'application/json' } })
+      result: fetch(target, { headers: { 'user-agent': 'Mozilla/5.0 (Groat larp bank)', accept: 'application/json' } })
         .then(async (r) => ({ status: r.status, body: await r.text() }))
         .catch(() => ({ status: 502, body: '{"error":"market data unavailable"}' })),
     }
@@ -41,12 +41,14 @@ export async function handleMarketRequest(req, res) {
   res.end(body)
 }
 
-/** Vite plugin: mounts the market proxy (/api/yahoo) and the Larp Bank API (/api) for `vite` and `vite preview`. */
+/** Vite plugin: mounts the market proxy (/api/yahoo) and the Groat API (/api) for `vite` and `vite preview`. */
 export function larpServer() {
   // Block body on purpose: a function returned from configureServer is treated by Vite as a post-hook.
   const mount = async (server) => {
-    const { handleApi } = await import('./api.mjs')
     server.middlewares.use('/api/yahoo', (req, res) => handleMarketRequest(req, res))
+    // The demo edition is a sandbox: it never gets the bank API or opens the database.
+    if (server.config.mode === 'demo') return
+    const { handleApi } = await import('./api.mjs')
     server.middlewares.use('/api', (req, res) => handleApi(req, res))
   }
   return { name: 'larp-bank-server', configureServer: mount, configurePreviewServer: mount }
