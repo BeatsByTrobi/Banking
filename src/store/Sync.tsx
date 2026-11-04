@@ -10,11 +10,12 @@ const POLL_MS = 20_000
 interface SyncCtx {
   notifications: ServerNotification[]
   unread: number
+  unreadTickets: number
   markRead: (ids: string[] | 'all') => void
   refresh: () => void
 }
 
-const SyncContext = createContext<SyncCtx>({ notifications: [], unread: 0, markRead: () => {}, refresh: () => {} })
+const SyncContext = createContext<SyncCtx>({ notifications: [], unread: 0, unreadTickets: 0, markRead: () => {}, refresh: () => {} })
 
 /**
  * Keeps a signed-in player in touch with the bank: news and notifications from
@@ -25,13 +26,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const { actions } = useBank()
   const toast = useToast()
   const [notifications, setNotifications] = useState<ServerNotification[]>([])
+  const [unreadTickets, setUnreadTickets] = useState(0)
   const seen = useRef<Set<string> | null>(null)
   const server = !!user && !user.isDemo
 
   const refresh = useCallback(async () => {
     if (!server) return
     try {
-      const data = await api<{ notifications: ServerNotification[]; grants: Grant[] }>('GET', '/sync')
+      const data = await api<{ notifications: ServerNotification[]; grants: Grant[]; unreadTickets: number }>('GET', '/sync')
+      setUnreadTickets(data.unreadTickets ?? 0)
       // Toast anything new since the last poll (not on the very first load).
       if (seen.current) for (const n of data.notifications) if (!seen.current.has(n.id) && !n.read) toast(n.title)
       seen.current = new Set(data.notifications.map((n) => n.id))
@@ -69,7 +72,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [server],
   )
 
-  return <SyncContext.Provider value={{ notifications, unread: notifications.filter((n) => !n.read).length, markRead, refresh }}>{children}</SyncContext.Provider>
+  return <SyncContext.Provider value={{ notifications, unread: notifications.filter((n) => !n.read).length, unreadTickets, markRead, refresh }}>{children}</SyncContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

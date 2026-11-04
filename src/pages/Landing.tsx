@@ -2,6 +2,7 @@ import { useEffect, type MouseEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ArrowRight, ChevronDown } from 'lucide-react'
 import { useSite } from '../store/Site'
+import { DEMO_URL } from '../edition'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Layout'
 import { BankCard } from '../components/BankCard'
@@ -68,10 +69,10 @@ export default function Landing() {
             <Link to={user ? '/' : '/signup'} className="btn primary">
               {user ? 'Open the app' : content.ctaPrimary} <ArrowRight size={16} />
             </Link>
-            {!user && content.ctaSecondary && (
-              <Link to="/login" state={{ demo: true }} className="btn">
+            {!user && content.ctaSecondary && (settings.demoUrl || DEMO_URL) && (
+              <a href={settings.demoUrl || DEMO_URL} className="btn">
                 {content.ctaSecondary}
-              </Link>
+              </a>
             )}
           </div>
           <dl className="landing-facts">
@@ -174,7 +175,7 @@ export default function Landing() {
 
       <footer className="landing-foot">
         <p>
-          Lumo is a Larp Bank, a banking app for live-action roleplay. It is not a real bank and holds no real money. Market data comes from Yahoo Finance and is used for a game.
+          Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank and holds no real money. Market data comes from Yahoo Finance and is used for a game.
         </p>
         <Link to="/admin/login" className="link-btn">
           Bank staff

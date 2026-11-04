@@ -1,16 +1,18 @@
 {
-  "name": "lumo-larp-bank",
+  "name": "groat",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Lumo, a Larp Bank: a banking app for live-action roleplay with in-game money, a casino, live stock markets and an admin CMS.",
+  "description": "Groat, a Larp Bank: a banking app for live-action roleplay with in-game money, quests, minigames, a casino, live stock markets, support tickets and an admin CMS.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --mode demo --outDir dist-demo",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "start": "node server/index.mjs",
-    "admin:password": "node server/admin-password.mjs"
+    "start": "node --disable-warning=ExperimentalWarning server/index.mjs",
+    "admin:password": "node --disable-warning=ExperimentalWarning server/admin-password.mjs",
+    "dev:demo": "vite --mode demo --port 5174",
+    "start:demo": "GROAT_EDITION=demo node server/index.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.68.0",
@@ -24,5 +26,8 @@
     "@vitejs/plugin-react": "^6.2.1",
     "typescript": "^5.9.3",
     "vite": "^8.3.5"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { STATE_VERSION } from '../data/seed'
 import { useToast } from '../components/Toast'
 import { useSite } from './Site'
-import type { BankState, CardDesign, CardSettings, CasinoGame, Currency, Holding, IconKey, Transaction } from '../data/types'
+import type { BankState, CardDesign, CardSettings, CasinoGame, Currency, Holding, IconKey, MiniGame, PlayerStats, Transaction } from '../data/types'
 import { convert, daysBetween, localDate, money, uid } from '../lib/format'
 
 const MAX_BACKPAY_DAYS = 7
@@ -10,6 +10,21 @@ const GAME_LABEL: Record<CasinoGame, string> = { blackjack: 'Blackjack', slots: 
 const GAME_ICON: Record<CasinoGame, IconKey> = { blackjack: 'spade', slots: 'cherry', roulette: 'roulette' }
 
 export const storageKey = (userId: string) => `lumo-bank:${userId}`
+
+export const EMPTY_STATS: PlayerStats = { fish: 0, rareFish: 0, bestFish: 0, rangeRuns: 0, bestRange: 0, bjWins: 0, slotWins: 0, rouletteSpins: 0, payments: 0, stocksBought: 0, stocksSold: 0, newsRead: 0 }
+/** Daily plays per minigame. Quests pay more than grinding, by design. */
+export const DAILY_PLAYS: Record<MiniGame, number> = { fishing: 25, range: 8 }
+
+function bump(s: BankState, changes: Partial<Record<keyof PlayerStats, number | ((v: number) => number)>>): BankState {
+  const stats = { ...EMPTY_STATS, ...s.stats }
+  for (const [k, v] of Object.entries(changes) as [keyof PlayerStats, number | ((v: number) => number)][]) stats[k] = typeof v === 'function' ? v(stats[k]) : stats[k] + v
+  return { ...s, stats }
+}
+
+export function playsLeft(s: BankState, game: MiniGame) {
+  const used = s.plays?.date === localDate() ? s.plays[game] : 0
+  return Math.max(0, DAILY_PLAYS[game] - used)
+}
 
 /** Load a browser-only state (the demo sandbox). */
 export function loadLocal(userId: string, fresh: () => BankState): BankState {
@@ -142,8 +157,59 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
           const net = Math.round((payout - staked) * 100) / 100
           let next: BankState = { ...adjust(s, 'acc-eur', payout), activeBet: undefined }
           next = addTx(next, { accountId: 'acc-eur', title: GAME_LABEL[game], subtitle: detail, amount: net, currency: 'EUR', category: 'casino', icon: GAME_ICON[game] })
+          if (game === 'roulette') next = bump(next, { rouletteSpins: 1 })
+          if (game === 'blackjack' && payout > staked) next = bump(next, { bjWins: 1 })
+          if (game === 'slots' && payout > 0) next = bump(next, { slotWins: 1 })
           return next
         })
+      },
+
+      /** Use one of today's plays for a minigame. Throws when none are left. */
+      startPlay(game: MiniGame) {
+        run((s) => {
+          if (playsLeft(s, game) <= 0) throw new DemoError(game === 'fishing' ? 'The fish are done biting for today. Come back tomorrow.' : 'The range is closed for you today. Come back tomorrow.')
+          const today = localDate()
+          const plays = s.plays?.date === today ? s.plays : { date: today, fishing: 0, range: 0 }
+          return { ...s, plays: { ...plays, [game]: plays[game] + 1 } }
+        })
+      },
+
+      /** Book a fishing catch: pays its value and updates the questline counters. */
+      landFish(fish: { name: string; value: number; rare: boolean; weight: number }) {
+        run((s) => {
+          let next = adjust(s, 'acc-eur', fish.value)
+          next = addTx(next, { accountId: 'acc-eur', title: 'Fish market', subtitle: `${fish.name} · ${fish.weight.toFixed(1)} kg`, amount: fish.value, currency: 'EUR', category: 'games', icon: 'fish' })
+          return bump(next, { fish: 1, rareFish: fish.rare ? 1 : 0, bestFish: (v) => Math.max(v, fish.value) })
+        })
+      },
+
+      /** Book a shooting-range round. */
+      finishRange(score: number, payout: number) {
+        run((s) => {
+          let next = bump(s, { rangeRuns: 1, bestRange: (v) => Math.max(v, score) })
+          if (payout > 0) {
+            next = adjust(next, 'acc-eur', payout)
+            next = addTx(next, { accountId: 'acc-eur', title: 'Shooting range', subtitle: `${score} points`, amount: payout, currency: 'EUR', category: 'games', icon: 'crosshair' })
+          }
+          return next
+        })
+      },
+
+      /** Collect a quest or chapter reward once. */
+      claimQuest(id: string, title: string, reward: number) {
+        run((s) => {
+          if (s.quests?.claimed.includes(id)) return s
+          let next: BankState = { ...s, quests: { claimed: [...(s.quests?.claimed ?? []), id] } }
+          if (reward > 0) {
+            next = adjust(next, 'acc-eur', reward)
+            next = addTx(next, { accountId: 'acc-eur', title: 'Quest reward', subtitle: title, amount: reward, currency: 'EUR', category: 'quests', icon: 'scroll' })
+          }
+          return next
+        })
+      },
+
+      readNews() {
+        run((s) => bump(s, { newsRead: 1 }))
       },
 
       exchange(fromId: string, toId: string, amount: number) {
@@ -167,6 +233,7 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
           if (!c) throw new DemoError('Contact not found')
           let next = adjust(s, accountId, -amount)
           next = addTx(next, { accountId, title: c.name, subtitle: 'Sent', amount: -amount, currency: a.currency, category: 'transfers', icon: 'user', note })
+          next = bump(next, { payments: 1 })
           return withNotification(next, 'Payment sent', `You sent ${money(amount, a.currency)} to ${c.name}`)
         })
       },
@@ -283,7 +350,7 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
             accountId: 'acc-eur', title: `${eurAmount > 0 ? 'Bought' : 'Sold'} ${symbol}`, subtitle: `${Math.abs(qty).toFixed(4)} × ${price.toFixed(2)} ${currency}`,
             amount: -eurAmount, currency: 'EUR', category: 'invest', icon: 'trend',
           })
-          return next
+          return bump(next, eurAmount > 0 ? { stocksBought: 1 } : { stocksSold: 1 })
         })
       },
 

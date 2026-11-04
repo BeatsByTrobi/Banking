@@ -121,9 +121,9 @@ export default function ProfilePage() {
         </div>
       </Section>
 
-      <Section title="About Lumo">
+      <Section title="About Groat">
         <p className="muted">
-          Lumo is a Larp Bank: a banking app for live-action roleplay. Its money only exists in the game and can’t be bought, deposited or cashed out. Stock prices are real, the money is not.
+          Groat is a Larp Bank: a banking app for live-action roleplay. Its money only exists in the game and can’t be bought, deposited or cashed out. Stock prices are real, the money is not.
         </p>
         <div className="row-actions start">
           <button type="button" className="btn ghost" onClick={() => setConfirmReset(true)}>

@@ -57,7 +57,9 @@ export interface SiteSettings {
   startingBalance: number
   casinoEnabled: boolean
   marketsEnabled: boolean
+  gamesEnabled: boolean
   signupsOpen: boolean
+  demoUrl: string
   announcement: { active: boolean; text: string }
 }
 

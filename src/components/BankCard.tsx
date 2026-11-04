@@ -52,7 +52,7 @@ export function BankCard({ card, revealed = false, compact = false, holder }: { 
     >
       {!compact && <Guilloche ink={d.ink} />}
       <div className="bank-card-top">
-        <span className="bank-card-brand">lumo</span>
+        <span className="bank-card-brand">groat</span>
         {!compact && <span className="specimen on-card">Specimen</span>}
       </div>
       {!compact && <span className="chip" aria-hidden />}

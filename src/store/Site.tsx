@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api, type LandingContent, type SiteSettings } from '../lib/api'
+import { IS_DEMO } from '../edition'
 
 /** Defaults used until the server answers (or when the app runs without a server). */
 export const FALLBACK_SETTINGS: SiteSettings = {
@@ -7,7 +8,9 @@ export const FALLBACK_SETTINGS: SiteSettings = {
   startingBalance: 1000,
   casinoEnabled: true,
   marketsEnabled: true,
+  gamesEnabled: true,
   signupsOpen: true,
+  demoUrl: '',
   announcement: { active: false, text: '' },
 }
 
@@ -26,6 +29,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const [online, setOnline] = useState<boolean | null>(null)
 
   const refresh = useCallback(async () => {
+    if (IS_DEMO) return setOnline(true)
     try {
       const data = await api<{ settings: SiteSettings; landing: LandingContent }>('GET', '/public/site')
       setSettings(data.settings)

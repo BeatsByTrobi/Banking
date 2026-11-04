@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Newspaper, Pin } from 'lucide-react'
 import { api, type NewsItem } from '../lib/api'
+import { IS_DEMO } from '../edition'
 import { Empty, Section } from '../components/ui'
 
 const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
@@ -29,9 +30,10 @@ export function Paragraphs({ text }: { text: string }) {
 }
 
 export function useNews(limit = 20) {
-  const [items, setItems] = useState<NewsItem[] | null>(null)
-  const [error, setError] = useState<string>()
+  const [items, setItems] = useState<NewsItem[] | null>(IS_DEMO ? [] : null)
+  const [error, setError] = useState<string | undefined>(IS_DEMO ? 'News is published on the real Groat site. The demo isn’t connected to it.' : undefined)
   useEffect(() => {
+    if (IS_DEMO || !limit) return
     let alive = true
     const load = () =>
       api<NewsItem[]>('GET', `/public/news?limit=${limit}`)
@@ -72,7 +74,8 @@ export function NewsCards({ items, base = '/news' }: { items: NewsItem[]; base?:
 
 /** Compact news block for the dashboard. */
 export function NewsSection({ limit = 3 }: { limit?: number }) {
-  const { items } = useNews(limit)
+  const { items } = useNews(IS_DEMO ? 0 : limit)
+  if (IS_DEMO) return null
   return (
     <Section
       title="News from the bank"
@@ -108,14 +111,18 @@ export default function NewsPage() {
   )
 }
 
-export function NewsArticle({ back = '/news' }: { back?: string }) {
+export function NewsArticle({ back = '/news', onRead }: { back?: string; onRead?: () => void }) {
   const { id } = useParams()
   const [item, setItem] = useState<NewsItem | null>(null)
   const [error, setError] = useState<string>()
   useEffect(() => {
     api<NewsItem>('GET', `/public/news/${encodeURIComponent(id ?? '')}`)
-      .then(setItem)
+      .then((n) => {
+        setItem(n)
+        onRead?.()
+      })
       .catch((e) => setError(e.message))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
   return (
     <div className="page narrow">

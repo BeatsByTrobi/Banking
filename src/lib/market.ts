@@ -1,5 +1,5 @@
 // Live market data via the same-origin proxy (see server/market-proxy.mjs).
-// Prices are real; the money used to trade them in Lumo is not.
+// Prices are real; the money used to trade them in Groat is not.
 
 const BASE: string = import.meta.env.VITE_MARKET_PROXY ?? './api/yahoo'
 
@@ -47,7 +47,7 @@ async function get<T>(path: string): Promise<T> {
   }
   if (!res.ok) throw new MarketError(res.status === 404 ? 'Symbol not found' : 'Market data is unavailable right now')
   const type = res.headers.get('content-type') ?? ''
-  if (!type.includes('json')) throw new MarketError('Live prices need the Lumo server (npm run dev, npm run preview or npm start)')
+  if (!type.includes('json')) throw new MarketError('Live prices need the Groat server (npm run dev, npm run preview or npm start)')
   return res.json() as Promise<T>
 }
 
