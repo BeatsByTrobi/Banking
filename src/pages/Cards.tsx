@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Snowflake, Eye, EyeOff, Copy, Plus, Globe, Wifi, Banknote, ShoppingCart, Trash2, Gauge } from 'lucide-react'
+import { Snowflake, Eye, EyeOff, Copy, Plus, Globe, Wifi, Banknote, ShoppingCart, Trash2 } from 'lucide-react'
 import { useBank } from '../store/BankContext'
 import { useAuth } from '../auth/AuthContext'
 import { convert, money } from '../lib/format'
@@ -71,7 +71,7 @@ export default function CardsPage() {
       <header className="page-head row">
         <div>
           <h1>Cards</h1>
-          <p className="muted">Freeze, reveal and control your demo cards.</p>
+          <p className="muted">Freeze, reveal and control your demo cards</p>
         </div>
         <button type="button" className="btn primary" onClick={() => setCreating(true)}>
           <Plus size={18} /> New card
@@ -95,14 +95,14 @@ export default function CardsPage() {
               <div className="card-meta">
                 <strong>{card.label}</strong>
                 <span className="muted">
-                  {card.kind === 'virtual' ? 'Virtual' : 'Physical'} card · {account.flag} {account.currency} account
+                  {card.kind === 'virtual' ? 'Virtual' : 'Physical'} card · {account.name} account
                 </span>
               </div>
             </div>
             <div className="card-actions">
               <button type="button" className={`card-action ${card.frozen ? 'on' : ''}`} onClick={() => (actions.toggleFreeze(card.id), toast(card.frozen ? 'Card unfrozen' : 'Card frozen'))} aria-pressed={card.frozen}>
                 <span>
-                  <Snowflake size={20} />
+                  <Snowflake size={18} />
                 </span>
                 {card.frozen ? 'Unfreeze' : 'Freeze'}
               </button>
@@ -115,7 +115,7 @@ export default function CardsPage() {
                   setAskPass(true)
                 }}
               >
-                <span>{revealed ? <EyeOff size={20} /> : <Eye size={20} />}</span>
+                <span>{revealed ? <EyeOff size={18} /> : <Eye size={18} />}</span>
                 {revealed ? 'Hide details' : 'Show details'}
               </button>
               <button
@@ -129,14 +129,14 @@ export default function CardsPage() {
                 }}
               >
                 <span>
-                  <Copy size={20} />
+                  <Copy size={18} />
                 </span>
                 Copy number
               </button>
               {card.kind === 'virtual' && (
                 <button type="button" className="card-action danger" onClick={() => setConfirmDelete(true)}>
                   <span>
-                    <Trash2 size={20} />
+                    <Trash2 size={18} />
                   </span>
                   Terminate
                 </button>
@@ -144,11 +144,11 @@ export default function CardsPage() {
             </div>
           </Section>
 
-          <Section title="Card transactions">{cardTx.length ? <TransactionList items={cardTx} limit={10} /> : <p className="muted">No payments with this card yet.</p>}</Section>
+          <Section title="Card transactions">{cardTx.length ? <TransactionList items={cardTx} limit={10} /> : <p className="muted">No payments with this card yet</p>}</Section>
         </div>
 
         <div className="col side">
-          <Section title={<><Gauge size={18} /> Monthly spending limit</>}>
+          <Section title={<>Monthly spending limit</>}>
             <div className="limit">
               <div className="limit-row">
                 <Money amount={spent} className="limit-spent" />
@@ -177,13 +177,13 @@ export default function CardsPage() {
                 </li>
               ))}
             </ul>
-            {card.frozen && <p className="muted small">Unfreeze the card to change these settings.</p>}
+            {card.frozen && <p className="muted small">Unfreeze the card to change these settings</p>}
           </Section>
         </div>
       </div>
 
       <Modal open={askPass} onClose={() => setAskPass(false)} title="Confirm it’s you">
-        <p className="muted center">Enter your passcode to reveal card details.</p>
+        <p className="muted center">Enter your passcode to reveal card details</p>
         <Passcode
           error={passError}
           onComplete={(code) => {
@@ -228,7 +228,7 @@ function NewCardModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
   const { actions } = useBank()
   const toast = useToast()
   const [label, setLabel] = useState('')
-  const [design, setDesign] = useState<CardDesign>('mint')
+  const [design, setDesign] = useState<CardDesign>('brass')
   return (
     <Modal open={open} onClose={onClose} title="New virtual card">
       <form
@@ -246,7 +246,7 @@ function NewCardModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
         </div>
         <div className="design-pick" role="radiogroup" aria-label="Card design">
           {(Object.keys(DESIGNS) as CardDesign[]).map((d) => (
-            <button key={d} type="button" role="radio" aria-checked={design === d} aria-label={DESIGNS[d].label} className={design === d ? 'active' : ''} style={{ background: DESIGNS[d].bg }} onClick={() => setDesign(d)} />
+            <button key={d} type="button" role="radio" aria-checked={design === d} aria-label={DESIGNS[d].label} className={design === d ? 'active' : ''} style={{ background: DESIGNS[d].base }} onClick={() => setDesign(d)} />
           ))}
         </div>
         <label className="field">

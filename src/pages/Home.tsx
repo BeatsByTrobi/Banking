@@ -1,20 +1,16 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, RefreshCw, Info, Send, ChevronRight, ChevronLeft, PiggyBank } from 'lucide-react'
+import { Plus, ArrowLeftRight, Info, Send } from 'lucide-react'
 import { useBank } from '../store/BankContext'
 import { useAuth } from '../auth/AuthContext'
 import { convert, money, SPEND_CATEGORIES } from '../lib/format'
-import { BigBalance, EmojiIcon, Money, Modal, Progress, Section, Avatar } from '../components/ui'
+import { CurrencyBadge, ICONS, IconWell } from '../components/icons'
+import { BigBalance, Money, Modal, Progress, Section, Avatar } from '../components/ui'
 import { TransactionList } from '../components/Transactions'
 import { AddMoneyModal, DetailsModal, ExchangeModal, VaultModal } from '../components/Flows'
 import { BankCard } from '../components/BankCard'
 import { useToast } from '../components/Toast'
-import type { Vault } from '../data/types'
-
-function greeting() {
-  const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
-}
+import type { IconKey, Vault } from '../data/types'
 
 export default function HomePage() {
   const { state, actions, totalEur } = useBank()
@@ -43,7 +39,19 @@ export default function HomePage() {
     return { total, top: SPEND_CATEGORIES.map((c) => ({ ...c, value: spent.get(c.id) ?? 0 })).filter((c) => c.value > 0).sort((a, b) => b.value - a.value).slice(0, 3) }
   }, [state.transactions])
 
-  const step = (d: number) => setIndex((i) => (i + d + state.accounts.length) % state.accounts.length)
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  const heroCard = state.cards.find((c) => c.accountId === account.id && !c.frozen) ?? state.cards.find((c) => c.accountId === account.id) ?? state.cards[0]
+  const { monthIn, monthOut } = useMemo(() => {
+    const start = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime()
+    let monthIn = 0
+    let monthOut = 0
+    for (const t of accountTx) {
+      if (t.status === 'declined' || new Date(t.date).getTime() < start) continue
+      if (t.amount > 0) monthIn += t.amount
+      else monthOut += t.amount
+    }
+    return { monthIn, monthOut }
+  }, [accountTx])
   const incoming = state.requests.filter((r) => r.direction === 'incoming')
 
   return (
@@ -51,37 +59,39 @@ export default function HomePage() {
       <div className="home-grid">
         <div className="col">
           <section className="hero" aria-label="Account balance">
-            <p className="hero-greeting">
-              {greeting()}, {user?.firstName}
-            </p>
-            <div className="hero-switch">
-              <button type="button" className="icon-btn ghost-light" onClick={() => step(-1)} aria-label="Previous account">
-                <ChevronLeft size={20} />
-              </button>
+            <div className="hero-main">
+              <div className="hero-top">
+                <span className="hero-date">{today}</span>
+                <div className="segmented" role="tablist" aria-label="Accounts">
+                  {state.accounts.map((a, i) => (
+                    <button key={a.id} type="button" role="tab" aria-selected={i === index} className={i === index ? 'active' : ''} onClick={() => setIndex(i)}>
+                      {a.currency}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="hero-balance">
                 <span className="hero-label">
-                  {account.flag} Personal · {account.currency}
+                  <CurrencyBadge currency={account.currency} size={18} />
+                  {account.name} account
                 </span>
                 <BigBalance amount={account.balance} currency={account.currency} />
-                <button type="button" className="pill-btn" onClick={() => setModal('details')}>
-                  Account details
-                </button>
+                <span className="hero-sub">
+                  This month <span className={monthIn > 0 ? 'pos' : ''}>{money(monthIn, account.currency, { sign: monthIn > 0 })}</span> in · {money(-monthOut, account.currency)} out
+                </span>
               </div>
-              <button type="button" className="icon-btn ghost-light" onClick={() => step(1)} aria-label="Next account">
-                <ChevronRight size={20} />
-              </button>
+              <div className="quick-actions">
+                <QuickAction primary icon={<Plus size={18} />} label="Add money" onClick={() => setModal('add')} />
+                <QuickAction icon={<ArrowLeftRight size={18} />} label="Exchange" onClick={() => setModal('exchange')} />
+                <QuickAction icon={<Send size={18} />} label="Send" onClick={() => navigate('/payments')} />
+                <QuickAction icon={<Info size={18} />} label="Details" onClick={() => setModal('details')} />
+              </div>
             </div>
-            <div className="hero-dots" role="tablist" aria-label="Accounts">
-              {state.accounts.map((a, i) => (
-                <button key={a.id} type="button" role="tab" aria-selected={i === index} aria-label={a.name} className={i === index ? 'active' : ''} onClick={() => setIndex(i)} />
-              ))}
-            </div>
-            <div className="quick-actions">
-              <QuickAction icon={<Plus size={22} />} label="Add money" onClick={() => setModal('add')} />
-              <QuickAction icon={<RefreshCw size={20} />} label="Exchange" onClick={() => setModal('exchange')} />
-              <QuickAction icon={<Send size={20} />} label="Send" onClick={() => navigate('/payments')} />
-              <QuickAction icon={<Info size={20} />} label="Details" onClick={() => setModal('details')} />
-            </div>
+            {heroCard && (
+              <Link to={`/cards?card=${heroCard.id}`} className="hero-card" aria-label={`${heroCard.label} card`}>
+                <BankCard card={heroCard} holder={`${user?.firstName} ${user?.lastName}`} />
+              </Link>
+            )}
           </section>
 
           <Section
@@ -116,12 +126,13 @@ export default function HomePage() {
               </ul>
               <div className="account-chips">
                 {state.accounts.map((a, i) => (
-                  <button key={a.id} type="button" className={`account-chip ${i === index ? 'active' : ''}`} onClick={() => setIndex(i)}>
-                    <span className="flag">{a.flag}</span>
-                    <span>
+                  <button key={a.id} type="button" className={`account-chip ${i === index ? 'active' : ''}`} onClick={() => setIndex(i)} aria-pressed={i === index}>
+                    <CurrencyBadge currency={a.currency} size={32} />
+                    <span className="account-chip-name">
+                      {a.name}
                       <small>{a.currency}</small>
-                      <Money amount={a.balance} currency={a.currency} />
                     </span>
+                    <Money amount={a.balance} currency={a.currency} className="account-chip-value" />
                   </button>
                 ))}
               </div>
@@ -135,7 +146,7 @@ export default function HomePage() {
                   const c = state.contacts.find((x) => x.id === r.contactId)!
                   return (
                     <li key={r.id}>
-                      <Avatar name={c.name} color={c.color} size={36} />
+                      <Avatar name={c.name} size={40} />
                       <span>
                         <strong>{c.name}</strong> requested <Money amount={r.amount} mask={false} />
                         {r.note && <small>{r.note}</small>}
@@ -196,7 +207,7 @@ export default function HomePage() {
               {state.vaults.map((v) => (
                 <li key={v.id}>
                   <button type="button" onClick={() => setVault(v)}>
-                    <EmojiIcon emoji={v.emoji} size={40} />
+                    <IconWell icon={v.icon} size={40} />
                     <span className="vault-main">
                       <span className="vault-row">
                         <strong>{v.name}</strong>
@@ -222,12 +233,14 @@ export default function HomePage() {
             }
           >
             <Money amount={month.total} className="wealth-total" />
-            <ul className="top-cats">
+            <ul className="rank-list">
               {month.top.map((c) => (
                 <li key={c.id}>
-                  <span className="swatch" style={{ background: `var(--series-${c.slot})` }} />
-                  <span>{c.label}</span>
-                  <Money amount={c.value} />
+                  <span className="rank-label">{c.label}</span>
+                  <Money amount={c.value} className="rank-value" />
+                  <span className="rank-bar" aria-hidden>
+                    <span style={{ transform: `scaleX(${c.value / (month.top[0]?.value || 1)})` }} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -244,23 +257,23 @@ export default function HomePage() {
   )
 }
 
-function QuickAction({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+function QuickAction({ icon, label, onClick, primary }: { icon: ReactNode; label: string; onClick: () => void; primary?: boolean }) {
   return (
-    <button type="button" className="quick-action" onClick={onClick}>
+    <button type="button" className={`quick-action ${primary ? 'primary' : ''}`} onClick={onClick}>
       <span>{icon}</span>
       {label}
     </button>
   )
 }
 
-const EMOJIS = ['🎯', '🏖️', '🚗', '🏡', '🎓', '💍', '🎁', '🐶']
+const VAULT_ICONS: IconKey[] = ['target', 'palm', 'car', 'home', 'graduation', 'gift', 'laptop', 'umbrella']
 
 function NewVaultModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { actions } = useBank()
   const toast = useToast()
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
-  const [emoji, setEmoji] = useState(EMOJIS[0])
+  const [icon, setIcon] = useState<IconKey>(VAULT_ICONS[0])
   const [error, setError] = useState<string>()
   return (
     <Modal open={open} onClose={onClose} title="New vault">
@@ -268,7 +281,7 @@ function NewVaultModal({ open, onClose }: { open: boolean; onClose: () => void }
         onSubmit={(e) => {
           e.preventDefault()
           try {
-            actions.createVault(name, emoji, Number(goal))
+            actions.createVault(name, icon, Number(goal))
             toast(`Vault “${name}” created`)
             setName('')
             setGoal('')
@@ -279,12 +292,15 @@ function NewVaultModal({ open, onClose }: { open: boolean; onClose: () => void }
           }
         }}
       >
-        <div className="emoji-pick" role="radiogroup" aria-label="Vault icon">
-          {EMOJIS.map((e) => (
-            <button key={e} type="button" role="radio" aria-checked={emoji === e} className={emoji === e ? 'active' : ''} onClick={() => setEmoji(e)}>
-              {e}
-            </button>
-          ))}
+        <div className="icon-pick" role="radiogroup" aria-label="Vault icon">
+          {VAULT_ICONS.map((k) => {
+            const Icon = ICONS[k]
+            return (
+              <button key={k} type="button" role="radio" aria-checked={icon === k} aria-label={k} className={icon === k ? 'active' : ''} onClick={() => setIcon(k)}>
+                <Icon size={18} />
+              </button>
+            )
+          })}
         </div>
         <label className="field">
           <span>Name</span>
@@ -296,7 +312,7 @@ function NewVaultModal({ open, onClose }: { open: boolean; onClose: () => void }
         </label>
         {error && <p className="form-error">{error}</p>}
         <button className="btn primary block">
-          <PiggyBank size={18} /> Create vault
+          Create vault
         </button>
       </form>
     </Modal>

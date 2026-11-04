@@ -18,12 +18,18 @@ export type Category =
   | 'invest'
   | 'savings'
 
+/** Line-icon keys; mapped to lucide icons in components/icons.tsx. */
+export type IconKey =
+  | 'basket' | 'cart' | 'coffee' | 'utensils' | 'pizza' | 'train' | 'taxi' | 'shirt' | 'headphones' | 'book'
+  | 'film' | 'gamepad' | 'zap' | 'wifi' | 'tv' | 'music' | 'dumbbell' | 'home' | 'briefcase' | 'plane'
+  | 'bed' | 'bike' | 'cup' | 'disc' | 'plus' | 'exchange' | 'trend' | 'coin' | 'user'
+  | 'palm' | 'umbrella' | 'laptop' | 'target' | 'car' | 'graduation' | 'gift' | 'piggy'
+
 export interface Account {
   id: string
   name: string
   currency: Currency
   balance: number
-  flag: string
   iban: string
   bic: string
 }
@@ -39,7 +45,7 @@ export interface Transaction {
   /** ISO timestamp. */
   date: string
   category: Category
-  emoji: string
+  icon: IconKey
   status: 'completed' | 'pending' | 'declined'
   cardId?: string
   note?: string
@@ -49,7 +55,6 @@ export interface Contact {
   id: string
   name: string
   handle: string
-  color: string
   favourite: boolean
 }
 
@@ -60,7 +65,7 @@ export interface CardSettings {
   abroad: boolean
 }
 
-export type CardDesign = 'aurora' | 'midnight' | 'sunset' | 'mint' | 'graphite'
+export type CardDesign = 'graphite' | 'ink' | 'brass' | 'sage' | 'bone'
 
 export interface Card {
   id: string
@@ -85,13 +90,12 @@ export interface Holding {
   price: number
   /** Daily closing prices, oldest first (365 points). */
   history: number[]
-  color: string
 }
 
 export interface Vault {
   id: string
   name: string
-  emoji: string
+  icon: IconKey
   saved: number
   goal: number
 }
@@ -101,7 +105,7 @@ export interface ScheduledPayment {
   title: string
   amount: number
   day: number
-  emoji: string
+  icon: IconKey
   active: boolean
 }
 

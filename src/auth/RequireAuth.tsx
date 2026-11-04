@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
 import { useAuth } from './AuthContext'
 import { Passcode } from '../components/Passcode'
 import { Avatar } from '../components/ui'
@@ -20,9 +19,9 @@ function LockScreen() {
   return (
     <div className="lock-screen">
       <div className="lock-card">
-        <Avatar name={`${user?.firstName} ${user?.lastName}`} color="linear-gradient(135deg,#7b61ff,#19c2c9)" size={64} />
-        <h1>Welcome back, {user?.firstName}</h1>
-        <p className="muted">Lumo locked after inactivity. Enter your passcode to continue.</p>
+        <Avatar name={`${user?.firstName} ${user?.lastName}`} size={64} />
+        <h1>Lumo is locked</h1>
+        <p className="muted">Enter the passcode for {user?.email}</p>
         <Passcode
           error={error}
           onComplete={(code) => {
@@ -31,9 +30,11 @@ function LockScreen() {
             return r.ok
           }}
         />
-        <p className="hint">Demo passcode: 1234</p>
+        <p className="hint">
+          Demo passcode <span className="keycap">1234</span>
+        </p>
         <button type="button" className="link-btn" onClick={logout}>
-          <LogOut size={15} /> Log out instead
+          Log out instead
         </button>
       </div>
     </div>

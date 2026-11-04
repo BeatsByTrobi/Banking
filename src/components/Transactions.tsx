@@ -1,19 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Clock, XCircle, CreditCard, Tag, Wallet, Calendar, Hash, StickyNote, Receipt } from 'lucide-react'
+import { CreditCard, Tag, Wallet, Calendar, Hash, StickyNote, Receipt } from 'lucide-react'
 import type { Transaction } from '../data/types'
 import { CATEGORY_LABEL, dayLabel, money, time } from '../lib/format'
 import { useBank } from '../store/BankContext'
-import { EmojiIcon, Modal, Money } from './ui'
+import { Avatar, Modal, Money } from './ui'
+import { IconWell } from './icons'
 import { useToast } from './Toast'
-
-const TONES: Partial<Record<Transaction['category'], string>> = {
-  income: 'var(--tone-green)',
-  topup: 'var(--tone-green)',
-  transfers: 'var(--tone-blue)',
-  exchange: 'var(--tone-blue)',
-  invest: 'var(--tone-violet)',
-  savings: 'var(--tone-violet)',
-}
 
 export function TransactionRow({ t, onClick, showAccount }: { t: Transaction; onClick: () => void; showAccount?: boolean }) {
   const { state } = useBank()
@@ -22,20 +14,11 @@ export function TransactionRow({ t, onClick, showAccount }: { t: Transaction; on
   return (
     <li>
       <button type="button" className="tx-row" onClick={onClick}>
-        <EmojiIcon emoji={t.emoji} tone={TONES[t.category]} />
+        {t.category === 'transfers' ? <Avatar name={t.title} /> : <IconWell icon={t.icon} />}
         <span className="tx-main">
           <span className="tx-title">{t.title}</span>
           <span className="tx-meta">
-            {t.status === 'pending' && (
-              <span className="badge pending">
-                <Clock size={11} /> Pending
-              </span>
-            )}
-            {t.status === 'declined' && (
-              <span className="badge declined">
-                <XCircle size={11} /> Declined
-              </span>
-            )}
+            {t.status !== 'completed' && <span className={`status ${t.status}`}>{t.status === 'pending' ? 'Pending' : 'Declined'}</span>}
             {meta}
           </span>
         </span>
@@ -89,7 +72,7 @@ function TransactionDetail({ t, onClose }: { t: Transaction | null; onClose: () 
   const d = new Date(t.date)
   const rows: [ReactNode, string, string][] = [
     [<Tag size={16} />, 'Category', CATEGORY_LABEL[t.category]],
-    [<Wallet size={16} />, 'Account', account ? `${account.flag} ${account.name} (${account.currency})` : t.currency],
+    [<Wallet size={16} />, 'Account', account ? `${account.name} (${account.currency})` : t.currency],
     [<Calendar size={16} />, 'Date', `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${time(t.date)}`],
     [<Receipt size={16} />, 'Status', t.status[0].toUpperCase() + t.status.slice(1)],
   ]
@@ -100,10 +83,10 @@ function TransactionDetail({ t, onClose }: { t: Transaction | null; onClose: () 
   return (
     <Modal open onClose={onClose}>
       <div className="tx-detail">
-        <EmojiIcon emoji={t.emoji} size={64} tone={TONES[t.category]} />
+        {t.category === 'transfers' ? <Avatar name={t.title} size={64} /> : <IconWell icon={t.icon} size={64} />}
         <h2>{t.title}</h2>
         <p className={`tx-detail-amount ${t.amount > 0 ? 'in' : ''} ${t.status === 'declined' ? 'struck' : ''}`}>{money(t.amount, t.currency, { sign: true })}</p>
-        {t.status !== 'completed' && <span className={`badge ${t.status}`}>{t.status === 'pending' ? 'Pending' : 'Declined — no money left your account'}</span>}
+        {t.status !== 'completed' && <span className={`status ${t.status}`}>{t.status === 'pending' ? 'Pending' : 'Declined, no money left your account'}</span>}
         <dl className="detail-list">
           {rows.map(([icon, k, v]) => (
             <div key={k}>

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Search, Send, HandCoins, UserPlus, Star, CalendarClock, Split, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { Search, Send, HandCoins, UserPlus, Star, Split, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { useBank } from '../store/BankContext'
 import { money, relative } from '../lib/format'
-import { Avatar, EmojiIcon, Modal, Money, Section, Toggle } from '../components/ui'
+import { Avatar, Modal, Money, Section, Toggle } from '../components/ui'
+import { IconWell } from '../components/icons'
 import { SendFlow } from '../components/Flows'
 import { useToast } from '../components/Toast'
 import type { Contact } from '../data/types'
@@ -27,34 +28,34 @@ export default function PaymentsPage() {
     <div className="page">
       <header className="page-head">
         <h1>Payments</h1>
-        <p className="muted">Send and request demo money from friends — instantly and free.</p>
+        <p className="muted">Send and request demo money from friends, instantly and free</p>
       </header>
 
       <div className="action-tiles">
         <button type="button" className="action-tile" onClick={() => setPick('send')}>
-          <span className="tile-icon blue">
-            <Send size={20} />
+          <span className="tile-icon">
+            <Send size={18} />
           </span>
           <strong>Send</strong>
           <small>To a Lumo contact</small>
         </button>
         <button type="button" className="action-tile" onClick={() => setPick('request')}>
-          <span className="tile-icon green">
-            <HandCoins size={20} />
+          <span className="tile-icon">
+            <HandCoins size={18} />
           </span>
           <strong>Request</strong>
           <small>Get paid back</small>
         </button>
         <button type="button" className="action-tile" onClick={() => toast('Bill splitting is coming soon to this demo')}>
-          <span className="tile-icon violet">
-            <Split size={20} />
+          <span className="tile-icon">
+            <Split size={18} />
           </span>
           <strong>Split bill</strong>
           <small>Share costs</small>
         </button>
         <button type="button" className="action-tile" onClick={() => setAdding(true)}>
-          <span className="tile-icon orange">
-            <UserPlus size={20} />
+          <span className="tile-icon">
+            <UserPlus size={18} />
           </span>
           <strong>New contact</strong>
           <small>Add a friend</small>
@@ -67,7 +68,7 @@ export default function PaymentsPage() {
             <div className="fav-row">
               {favourites.map((c) => (
                 <button key={c.id} type="button" className="fav" onClick={() => setFlow({ contact: c, mode: 'send' })}>
-                  <Avatar name={c.name} color={c.color} size={52} />
+                  <Avatar name={c.name} size={48} />
                   <span>{c.name.split(' ')[0]}</span>
                 </button>
               ))}
@@ -77,18 +78,18 @@ export default function PaymentsPage() {
           <Section title="Contacts">
             <label className="search inline">
               <Search size={18} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or @handle" aria-label="Search contacts" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contacts" aria-label="Search contacts" />
             </label>
             <ul className="contact-list">
               {filtered.map((c) => (
                 <li key={c.id}>
-                  <Avatar name={c.name} color={c.color} />
+                  <Avatar name={c.name} />
                   <span className="contact-main">
                     <strong>{c.name}</strong>
                     <small>{c.handle}</small>
                   </span>
                   <button type="button" className={`icon-btn sm ${c.favourite ? 'starred' : ''}`} aria-label={c.favourite ? `Remove ${c.name} from favourites` : `Add ${c.name} to favourites`} aria-pressed={c.favourite} onClick={() => actions.toggleFavourite(c.id)}>
-                    <Star size={17} fill={c.favourite ? 'currentColor' : 'none'} />
+                    <Star size={16} fill={c.favourite ? 'currentColor' : 'none'} />
                   </button>
                   <button type="button" className="btn small ghost" onClick={() => setFlow({ contact: c, mode: 'request' })}>
                     Request
@@ -111,7 +112,7 @@ export default function PaymentsPage() {
                   const c = state.contacts.find((x) => x.id === r.contactId)!
                   return (
                     <li key={r.id}>
-                      <Avatar name={c.name} color={c.color} size={36} />
+                      <Avatar name={c.name} size={40} />
                       <span>
                         {r.direction === 'incoming' ? (
                           <>
@@ -155,11 +156,11 @@ export default function PaymentsPage() {
             </Section>
           )}
 
-          <Section title={<><CalendarClock size={18} /> Scheduled</>}>
+          <Section title="Scheduled">
             <ul className="scheduled-list">
               {state.scheduled.map((p) => (
                 <li key={p.id} className={p.active ? '' : 'inactive'}>
-                  <EmojiIcon emoji={p.emoji} size={36} />
+                  <IconWell icon={p.icon} />
                   <span>
                     <strong>{p.title}</strong>
                     <small>
@@ -206,7 +207,7 @@ export default function PaymentsPage() {
                     setPick(null)
                   }}
                 >
-                  <Avatar name={c.name} color={c.color} />
+                  <Avatar name={c.name} />
                   <span className="contact-main">
                     <strong>{c.name}</strong>
                     <small>{c.handle}</small>
@@ -250,7 +251,7 @@ function AddContactModal({ open, onClose }: { open: boolean; onClose: () => void
           }
         }}
       >
-        <p className="muted small">Contacts are fictional — add anyone you like to try the flows.</p>
+        <p className="muted small">Contacts are fictional, add anyone to try the flows</p>
         <label className="field">
           <span>Full name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Jordan Lee" maxLength={40} />

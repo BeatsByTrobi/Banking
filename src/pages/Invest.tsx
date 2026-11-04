@@ -39,12 +39,12 @@ export default function InvestPage() {
     <div className="page">
       <header className="page-head">
         <h1>Invest</h1>
-        <p className="muted">Practise investing in fictional stocks and crypto with demo money.</p>
+        <p className="muted">Practise investing in fictional stocks and crypto with demo money</p>
       </header>
 
       <div className="notice">
         <AlertTriangle size={18} />
-        <span>All assets, prices and returns are simulated. Nothing here is real or investment advice.</span>
+        <span>Assets, prices and returns are simulated. Nothing here is real or investment advice.</span>
       </div>
 
       <Section className="portfolio">
@@ -53,7 +53,7 @@ export default function InvestPage() {
             <small className="muted">Portfolio value</small>
             <div className="portfolio-value">{money(value)}</div>
             <span className={`delta ${change >= 0 ? 'good' : 'bad'}`}>
-              {change >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+              {change >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
               {money(change, 'EUR', { sign: true })} ({(pct * 100).toFixed(2)}%) · {range}
             </span>
           </div>
@@ -71,7 +71,7 @@ export default function InvestPage() {
             <Segmented label="Time range" value={range} onChange={setRange} options={(Object.keys(RANGES) as Range[]).map((r) => ({ value: r, label: r }))} />
           </div>
         </div>
-        {series.length > 1 && <AreaChart data={series} format={(v) => money(v)} label="Portfolio value" height={240} color={change >= 0 ? 'var(--positive)' : 'var(--negative)'} />}
+        {series.length > 1 && <AreaChart data={series} format={(v) => money(v)} label="Portfolio value" height={300}  />}
         <p className="muted small">Cash available to invest: {money(state.accounts.find((a) => a.id === 'acc-eur')!.balance)} · Total balance {money(totalEur)}</p>
       </Section>
 
@@ -85,9 +85,7 @@ export default function InvestPage() {
             return (
               <li key={h.id}>
                 <button type="button" onClick={() => setTrade(h)}>
-                  <span className="ticker" style={{ background: h.color }}>
-                    {h.symbol.slice(0, 2)}
-                  </span>
+                  <span className="ticker">{h.symbol}</span>
                   <span className="holding-main">
                     <strong>{h.name}</strong>
                     <small>
@@ -98,7 +96,8 @@ export default function InvestPage() {
                   <span className="holding-value">
                     <strong>{money(h.quantity * h.price)}</strong>
                     <small className={up ? 'pos' : 'neg'}>
-                      {up ? '▲' : '▼'} {(Math.abs(chg) * 100).toFixed(2)}%
+                      {up ? '+' : '−'}
+                      {(Math.abs(chg) * 100).toFixed(2)}% · {range}
                     </small>
                   </span>
                 </button>

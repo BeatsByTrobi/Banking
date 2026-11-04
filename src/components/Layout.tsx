@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Home, ArrowLeftRight, CreditCard, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff, FlaskConical } from 'lucide-react'
+import { Home, ArrowLeftRight, CreditCard, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useBank } from '../store/BankContext'
 import { usePrefs } from '../store/Prefs'
@@ -18,9 +18,9 @@ const NAV = [
 export function Logo() {
   return (
     <span className="logo">
-      <span className="logo-mark">L</span>
+      <span className="logo-mark" aria-hidden />
       lumo
-      <span className="demo-pill">DEMO</span>
+      <span className="specimen">Specimen</span>
     </span>
   )
 }
@@ -46,7 +46,7 @@ function Notifications() {
   return (
     <div className="popover-wrap" ref={ref}>
       <button type="button" className="icon-btn" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <Bell size={20} />
+        <Bell size={18} />
         {unread > 0 && <span className="dot-badge">{unread}</span>}
       </button>
       {open && (
@@ -94,18 +94,18 @@ function TopBar() {
         }}
       >
         <Search size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search transactions" aria-label="Search transactions" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search transactions" />
       </form>
       <div className="topbar-actions">
         <button type="button" className="icon-btn" onClick={() => setPref('hideBalances', !prefs.hideBalances)} aria-label={prefs.hideBalances ? 'Show balances' : 'Hide balances'} title={prefs.hideBalances ? 'Show balances' : 'Hide balances'}>
-          {prefs.hideBalances ? <EyeOff size={20} /> : <Eye size={20} />}
+          {prefs.hideBalances ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
         <Notifications />
         <button type="button" className="icon-btn hide-mobile" onClick={lock} aria-label="Lock app" title="Lock app">
-          <Lock size={20} />
+          <Lock size={18} />
         </button>
         <NavLink to="/profile" className="avatar-link" aria-label="Profile">
-          <Avatar name={`${user?.firstName} ${user?.lastName}`} color="linear-gradient(135deg,#7b61ff,#19c2c9)" size={36} />
+          <Avatar name={`${user?.firstName} ${user?.lastName}`} size={32} />
         </NavLink>
       </div>
     </header>
@@ -126,25 +126,19 @@ export function AppLayout() {
         <nav aria-label="Main">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className="nav-item">
-              <Icon size={20} />
+              <Icon size={18} />
               {label}
             </NavLink>
           ))}
           <NavLink to="/profile" className="nav-item">
-            <User size={20} />
+            <User size={18} />
             Profile
           </NavLink>
         </nav>
         <div className="sidebar-foot">
-          <div className="demo-note">
-            <FlaskConical size={16} />
-            <span>
-              <strong>Demo environment</strong>
-              Fictional money. Nothing here is real.
-            </span>
-          </div>
+          <p className="demo-note">Every balance, card and payment here is fictional</p>
           <div className="sidebar-user">
-            <Avatar name={`${user?.firstName} ${user?.lastName}`} color="linear-gradient(135deg,#7b61ff,#19c2c9)" size={34} />
+            <Avatar name={`${user?.firstName} ${user?.lastName}`} size={32} />
             <span>
               <strong>
                 {user?.firstName} {user?.lastName}
@@ -152,7 +146,7 @@ export function AppLayout() {
               <small>{user?.plan}</small>
             </span>
             <button type="button" className="icon-btn sm" onClick={logout} aria-label="Log out" title="Log out">
-              <LogOut size={17} />
+              <LogOut size={16} />
             </button>
           </div>
         </div>
@@ -167,7 +161,7 @@ export function AppLayout() {
       <nav className="bottom-nav" aria-label="Main">
         {NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end}>
-            <Icon size={22} />
+            <Icon size={18} />
             <span>{label}</span>
           </NavLink>
         ))}

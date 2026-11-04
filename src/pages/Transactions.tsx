@@ -65,7 +65,7 @@ export default function TransactionsPage() {
             <option value="all">All accounts</option>
             {state.accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.flag} {a.currency}
+                {a.name} ({a.currency})
               </option>
             ))}
           </select>

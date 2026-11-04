@@ -3,8 +3,8 @@ import { useId, useMemo, useRef, useState, type PointerEvent } from 'react'
 /*
  * Small hand-rolled SVG charts. Mark specs follow the project's dataviz rules:
  * 2px lines, thin bars with 4px rounded data-ends anchored to the baseline,
- * recessive gridlines, a 2px surface gap between donut segments, and a
- * hover tooltip on every chart.
+ * recessive gridlines with mono labels, one accent per chart, and a hover
+ * tooltip on every chart.
  */
 
 export interface Point {
@@ -16,17 +16,17 @@ function niceMax(v: number) {
   if (v <= 0) return 1
   const mag = 10 ** Math.floor(Math.log10(v))
   const n = v / mag
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag
+  return ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((step) => n <= step) ?? 10) * mag
 }
 
 /** Line/area chart with a crosshair + tooltip. */
-export function AreaChart({ data, height = 220, format, color = 'var(--series-1)', label }: { data: Point[]; height?: number; format: (v: number) => string; color?: string; label: string }) {
+export function AreaChart({ data, height = 220, format, color = 'var(--accent)', label }: { data: Point[]; height?: number; format: (v: number) => string; color?: string; label: string }) {
   const id = useId()
   const ref = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   const W = 640
   const H = height
-  const pad = { t: 12, r: 8, b: 26, l: 8 }
+  const pad = { t: 12, r: 0, b: 4, l: 0 }
 
   const { path, area, xs, ys, min, max } = useMemo(() => {
     const vals = data.map((d) => d.value)
@@ -64,10 +64,11 @@ export function AreaChart({ data, height = 220, format, color = 'var(--series-1)
         aria-label={`${label}: from ${format(data[0]?.value ?? 0)} to ${format(data[data.length - 1]?.value ?? 0)}`}
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
+        style={{ height }}
       >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={color} stopOpacity="0.28" />
+            <stop offset="0" stopColor={color} stopOpacity="0.14" />
             <stop offset="1" stopColor={color} stopOpacity="0" />
           </linearGradient>
         </defs>
@@ -81,13 +82,6 @@ export function AreaChart({ data, height = 220, format, color = 'var(--series-1)
             <line x1={xs[h]} x2={xs[h]} y1={pad.t} y2={H - pad.b} className="crosshair" vectorEffect="non-scaling-stroke" />
           </g>
         )}
-        {ticks.map((i) =>
-          data[i] ? (
-            <text key={i} x={xs[i]} y={H - 6} className="axis-label" textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'}>
-              {data[i].label}
-            </text>
-          ) : null,
-        )}
       </svg>
       {h !== null && (
         <>
@@ -98,6 +92,9 @@ export function AreaChart({ data, height = 220, format, color = 'var(--series-1)
           </div>
         </>
       )}
+      <div className="chart-axis" aria-hidden>
+        {ticks.map((i) => (data[i] ? <span key={i}>{data[i].label}</span> : null))}
+      </div>
       <span className="sr-only">
         Range {format(min)} – {format(max)}
       </span>
@@ -151,64 +148,6 @@ export function BarChart({ data, height = 200, format, highlight, label, onSelec
   )
 }
 
-export interface Slice {
-  id: string
-  label: string
-  value: number
-  color: string
-}
-
-/** Donut with a 2px surface gap between segments and a centre readout on hover. */
-export function Donut({ data, format, total, size = 220, centerLabel }: { data: Slice[]; format: (v: number) => string; total: number; size?: number; centerLabel: string }) {
-  const [hover, setHover] = useState<string | null>(null)
-  const r = 80
-  const stroke = 22
-  const C = 2 * Math.PI * r
-  const sum = data.reduce((s, d) => s + d.value, 0) || 1
-  let offset = 0
-  const active = data.find((d) => d.id === hover)
-
-  return (
-    <div className="donut" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 200 200" role="img" aria-label={`${centerLabel}: ${format(total)}`}>
-        <circle cx="100" cy="100" r={r} fill="none" className="donut-track" strokeWidth={stroke} />
-        {data.map((d) => {
-          const len = (d.value / sum) * C
-          const gap = data.length > 1 ? Math.min(2.5, len / 2) : 0
-          const el = (
-            <circle
-              key={d.id}
-              cx="100"
-              cy="100"
-              r={r}
-              fill="none"
-              stroke={d.color}
-              strokeWidth={hover === d.id ? stroke + 6 : stroke}
-              strokeDasharray={`${Math.max(0, len - gap)} ${C}`}
-              strokeDashoffset={-offset}
-              transform="rotate(-90 100 100)"
-              onPointerEnter={() => setHover(d.id)}
-              onPointerLeave={() => setHover(null)}
-              style={{ transition: 'stroke-width .15s', cursor: 'pointer' }}
-            >
-              <title>
-                {d.label}: {format(d.value)}
-              </title>
-            </circle>
-          )
-          offset += len
-          return el
-        })}
-      </svg>
-      <div className="donut-center">
-        <span>{active ? active.label : centerLabel}</span>
-        <strong>{format(active ? active.value : total)}</strong>
-        {active && <em>{Math.round((active.value / sum) * 100)}%</em>}
-      </div>
-    </div>
-  )
-}
-
 /** Tiny trend line for list rows. */
 export function Sparkline({ values, up, width = 72, height = 28 }: { values: number[]; up: boolean; width?: number; height?: number }) {
   const min = Math.min(...values)
@@ -218,7 +157,7 @@ export function Sparkline({ values, up, width = 72, height = 28 }: { values: num
     .join('')
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden className="sparkline">
-      <path d={d} fill="none" stroke={up ? 'var(--positive)' : 'var(--negative)'} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} fill="none" stroke={up ? 'var(--text-2)' : 'var(--muted)'} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
 }

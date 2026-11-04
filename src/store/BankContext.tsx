@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createSeedState, STATE_VERSION } from '../data/seed'
-import type { BankState, CardDesign, CardSettings, Currency, Transaction } from '../data/types'
+import type { BankState, CardDesign, CardSettings, Currency, IconKey, Transaction } from '../data/types'
 import { convert, money, uid } from '../lib/format'
 
 const STORAGE_KEY = 'lumo-demo-bank-state'
@@ -82,7 +82,7 @@ function useBankStore() {
           if (amount > 10000) throw new DemoError('Demo top-ups are limited to 10,000 per transaction')
           const a = account(s, accountId)
           let next = adjust(s, accountId, amount)
-          next = addTx(next, { accountId, title: 'Top-up', subtitle: 'From demo card •• 0001', amount, currency: a.currency, category: 'topup', emoji: '➕' })
+          next = addTx(next, { accountId, title: 'Top-up', subtitle: 'From demo card •• 0001', amount, currency: a.currency, category: 'topup', icon: 'plus' })
           return withNotification(next, 'Money added', `${money(amount, a.currency)} added to your ${a.currency} account`)
         })
       },
@@ -95,8 +95,8 @@ function useBankStore() {
           const received = Math.round(convert(amount, from.currency, to.currency) * 100) / 100
           let next = adjust(s, fromId, -amount)
           next = adjust(next, toId, received)
-          next = addTx(next, { accountId: fromId, title: `Exchanged to ${to.currency}`, amount: -amount, currency: from.currency, category: 'exchange', emoji: '💱' })
-          next = addTx(next, { accountId: toId, title: `Exchanged from ${from.currency}`, amount: received, currency: to.currency, category: 'exchange', emoji: '💱' })
+          next = addTx(next, { accountId: fromId, title: `Exchanged to ${to.currency}`, amount: -amount, currency: from.currency, category: 'exchange', icon: 'exchange' })
+          next = addTx(next, { accountId: toId, title: `Exchanged from ${from.currency}`, amount: received, currency: to.currency, category: 'exchange', icon: 'exchange' })
           return next
         })
       },
@@ -107,7 +107,7 @@ function useBankStore() {
           const c = s.contacts.find((x) => x.id === contactId)
           if (!c) throw new DemoError('Contact not found')
           let next = adjust(s, accountId, -amount)
-          next = addTx(next, { accountId, title: c.name, subtitle: 'Sent', amount: -amount, currency: a.currency, category: 'transfers', emoji: '👤', note })
+          next = addTx(next, { accountId, title: c.name, subtitle: 'Sent', amount: -amount, currency: a.currency, category: 'transfers', icon: 'user', note })
           return withNotification(next, 'Payment sent', `You sent ${money(amount, a.currency)} to ${c.name}`)
         })
       },
@@ -134,7 +134,7 @@ function useBankStore() {
             requireFunds(next, 'acc-eur', r.amount)
             const c = next.contacts.find((x) => x.id === r.contactId)!
             next = adjust(next, 'acc-eur', -r.amount)
-            next = addTx(next, { accountId: 'acc-eur', title: c.name, subtitle: 'Request paid', amount: -r.amount, currency: 'EUR', category: 'transfers', emoji: '👤', note: r.note })
+            next = addTx(next, { accountId: 'acc-eur', title: c.name, subtitle: 'Request paid', amount: -r.amount, currency: 'EUR', category: 'transfers', icon: 'user', note: r.note })
           }
           return next
         })
@@ -143,11 +143,10 @@ function useBankStore() {
       addContact(name: string, handle: string) {
         run((s) => {
           if (name.trim().length < 2) throw new DemoError('Enter a name')
-          const palette = ['#2a78d6', '#eb6834', '#1baf7a', '#e87ba4', '#6250d6', '#eda100']
           const h = handle.trim() ? (handle.startsWith('@') ? handle.trim() : `@${handle.trim()}`) : `@${name.trim().toLowerCase().replace(/\s+/g, '')}`
           return {
             ...s,
-            contacts: [...s.contacts, { id: uid('c'), name: name.trim(), handle: h, color: palette[s.contacts.length % palette.length], favourite: false }],
+            contacts: [...s.contacts, { id: uid('c'), name: name.trim(), handle: h, favourite: false }],
           }
         })
       },
@@ -213,7 +212,7 @@ function useBankStore() {
           next = adjust(next, 'acc-eur', -eurAmount)
           next = addTx(next, {
             accountId: 'acc-eur', title: `${eurAmount > 0 ? 'Bought' : 'Sold'} ${h.symbol}`, subtitle: h.name,
-            amount: -eurAmount, currency: 'EUR', category: 'invest', emoji: h.kind === 'crypto' ? '🪙' : '📈',
+            amount: -eurAmount, currency: 'EUR', category: 'invest', icon: h.kind === 'crypto' ? 'coin' : 'trend',
           })
           return withNotification(next, eurAmount > 0 ? 'Order filled' : 'Sale complete', `${eurAmount > 0 ? 'Bought' : 'Sold'} ${money(Math.abs(eurAmount))} of ${h.name} (demo)`)
         })
@@ -229,15 +228,15 @@ function useBankStore() {
           if (amount === 0) throw new DemoError('Enter an amount greater than zero')
           let next: BankState = { ...s, vaults: s.vaults.map((x) => (x.id === vaultId ? { ...x, saved: Math.round((x.saved + amount) * 100) / 100 } : x)) }
           next = adjust(next, 'acc-eur', -amount)
-          return addTx(next, { accountId: 'acc-eur', title: v.name, subtitle: amount > 0 ? 'Moved to vault' : 'Withdrawn from vault', amount: -amount, currency: 'EUR', category: 'savings', emoji: v.emoji })
+          return addTx(next, { accountId: 'acc-eur', title: v.name, subtitle: amount > 0 ? 'Moved to vault' : 'Withdrawn from vault', amount: -amount, currency: 'EUR', category: 'savings', icon: v.icon })
         })
       },
 
-      createVault(name: string, emoji: string, goal: number) {
+      createVault(name: string, icon: IconKey, goal: number) {
         run((s) => {
           if (name.trim().length < 2) throw new DemoError('Give your vault a name')
           if (!(goal > 0)) throw new DemoError('Set a goal greater than zero')
-          return { ...s, vaults: [...s.vaults, { id: uid('v'), name: name.trim(), emoji: emoji || '🎯', saved: 0, goal }] }
+          return { ...s, vaults: [...s.vaults, { id: uid('v'), name: name.trim(), icon, saved: 0, goal }] }
         })
       },
 

@@ -5,18 +5,11 @@ import type { Currency } from '../data/types'
 import { initials, money, moneyParts } from '../lib/format'
 import { usePrefs } from '../store/Prefs'
 
-export function Avatar({ name, color, size = 40 }: { name: string; color: string; size?: number }) {
+/** Initials in a neutral disc. Size steps keep the type on the scale. */
+export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   return (
-    <span className="avatar" style={{ width: size, height: size, background: color, fontSize: size * 0.38 }} aria-hidden>
+    <span className="avatar" style={{ width: size, height: size, fontSize: size >= 64 ? 24 : size >= 48 ? 16 : 13 }} aria-hidden>
       {initials(name)}
-    </span>
-  )
-}
-
-export function EmojiIcon({ emoji, size = 40, tone }: { emoji: string; size?: number; tone?: string }) {
-  return (
-    <span className="emoji-icon" style={{ width: size, height: size, fontSize: size * 0.48, background: tone }} aria-hidden>
-      {emoji}
     </span>
   )
 }
@@ -98,7 +91,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
         <div className="modal-head">
           {title && <h2 id={titleId}>{title}</h2>}
           <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Close">
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
         <div className="modal-body">{children}</div>

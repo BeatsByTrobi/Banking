@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LogOut, RotateCcw, ShieldCheck, Bell, Lock, Fingerprint, Info, Crown } from 'lucide-react'
+import { LogOut, RotateCcw } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { usePrefs, type ThemePref } from '../store/Prefs'
 import { useBank } from '../store/BankContext'
@@ -17,14 +17,12 @@ export default function ProfilePage() {
   return (
     <div className="page narrow">
       <section className="profile-hero">
-        <Avatar name={`${user.firstName} ${user.lastName}`} color="linear-gradient(135deg,#7b61ff,#19c2c9)" size={88} />
+        <Avatar name={`${user.firstName} ${user.lastName}`} size={72} />
         <h1>
           {user.firstName} {user.lastName}
         </h1>
         <p className="muted">{user.handle}</p>
-        <span className="plan-pill">
-          <Crown size={14} /> {user.plan}
-        </span>
+        <p className="muted small">{user.plan} plan</p>
       </section>
 
       <Section title="Personal details">
@@ -48,7 +46,7 @@ export default function ProfilePage() {
         <div className="setting-row">
           <span>
             <strong>Theme</strong>
-            <small>Dark is the default look</small>
+            <small>Dark is the default</small>
           </span>
           <Segmented<ThemePref>
             label="Theme"
@@ -70,12 +68,10 @@ export default function ProfilePage() {
         </div>
       </Section>
 
-      <Section title={<><ShieldCheck size={18} /> Security</>}>
+      <Section title="Security">
         <div className="setting-row">
           <span>
-            <strong>
-              <Lock size={15} /> Auto-lock
-            </strong>
+            <strong>Auto-lock</strong>
             <small>Lock the app after inactivity</small>
           </span>
           <select value={prefs.autoLock} onChange={(e) => setPref('autoLock', Number(e.target.value))} aria-label="Auto-lock timeout">
@@ -87,10 +83,8 @@ export default function ProfilePage() {
         </div>
         <div className="setting-row">
           <span>
-            <strong>
-              <Fingerprint size={15} /> Biometric login
-            </strong>
-            <small>Simulated — the demo always uses the passcode</small>
+            <strong>Biometric login</strong>
+            <small>Simulated, the demo always asks for the passcode</small>
           </span>
           <Toggle checked={prefs.biometrics} label="Biometric login" onChange={(v) => setPref('biometrics', v)} />
         </div>
@@ -105,7 +99,7 @@ export default function ProfilePage() {
         </div>
       </Section>
 
-      <Section title={<><Bell size={18} /> Notifications</>}>
+      <Section title="Notifications">
         <div className="setting-row">
           <span>
             <strong>Payments & security</strong>
@@ -122,7 +116,7 @@ export default function ProfilePage() {
         </div>
       </Section>
 
-      <Section title={<><Info size={18} /> About this demo</>}>
+      <Section title="About this demo">
         <p className="muted">
           Lumo is a fictional bank built to showcase banking UI/UX. Balances, cards, contacts, merchants and assets are invented. Everything is stored only in this browser — reset it whenever you like.
         </p>
@@ -137,7 +131,7 @@ export default function ProfilePage() {
       </Section>
 
       <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="Reset demo data?">
-        <p className="muted">All balances, transactions, cards and contacts go back to their original demo state.</p>
+        <p className="muted">Balances, transactions, cards and contacts go back to their original demo state</p>
         <div className="row-actions">
           <button type="button" className="btn ghost" onClick={() => setConfirmReset(false)}>
             Cancel

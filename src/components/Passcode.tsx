@@ -61,7 +61,7 @@ export function Passcode({ onComplete, error, disabled }: { onComplete: (code: s
           0
         </button>
         <button type="button" onClick={back} aria-label="Delete digit" disabled={disabled}>
-          <Delete size={22} />
+          <Delete size={18} />
         </button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ShieldCheck, Sparkles, Info } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { DEMO_USER, useAuth } from '../auth/AuthContext'
 import { Passcode } from '../components/Passcode'
 import { BankCard } from '../components/BankCard'
@@ -19,19 +19,14 @@ export default function Login() {
 
   return (
     <div className="login">
-      <section className="login-hero" aria-hidden>
+      <section className="login-hero">
         <Logo />
         <div className="login-hero-copy">
-          <h1>
-            One app for
-            <br />
-            all things money.
-          </h1>
-          <p>A design showcase of a modern banking dashboard — balances, cards, payments, analytics and investing, all with pretend money.</p>
+          <h1>A bank account to try, with pretend money</h1>
+          <p>Balances, cards, payments, budgets and investing in a working demo. Every euro in here is fictional.</p>
         </div>
-        <div className="login-cards">
-          <BankCard card={{ design: 'aurora', number: '4000 0012 3456 4821', expiry: '09/29', cvv: '000', frozen: false, label: 'Original', kind: 'physical' }} holder="Alex Morgan" />
-          <BankCard card={{ design: 'midnight', number: '4000 0098 7654 3310', expiry: '03/28', cvv: '000', frozen: false, label: 'Online', kind: 'virtual' }} holder="Alex Morgan" />
+        <div className="login-card" aria-hidden>
+          <BankCard card={{ design: 'graphite', number: '4000 0012 3456 4821', expiry: '09/29', cvv: '000', frozen: false, label: 'Original', kind: 'physical' }} holder="Alex Morgan" />
         </div>
       </section>
 
@@ -51,8 +46,8 @@ export default function Login() {
                 setStep('passcode')
               }}
             >
-              <h2>Log in to Lumo</h2>
-              <p className="muted">Enter the email linked to your demo account.</p>
+              <h2>Log in</h2>
+              <p className="muted">Use the email of your demo account</p>
               <label className="field">
                 <span>Email</span>
                 <input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoFocus aria-invalid={!!error} />
@@ -61,11 +56,10 @@ export default function Login() {
               <button className="btn primary block">Continue</button>
 
               <div className="demo-creds">
-                <Sparkles size={18} />
                 <div>
                   <strong>Demo account</strong>
                   <span>
-                    Email <code>{DEMO_USER.email}</code> · Passcode <code>{DEMO_USER.passcode}</code>
+                    <code>{DEMO_USER.email}</code> · passcode <code>{DEMO_USER.passcode}</code>
                   </span>
                 </div>
                 <button
@@ -87,7 +81,7 @@ export default function Login() {
                 <ArrowLeft size={16} /> {email}
               </button>
               <h2>Enter passcode</h2>
-              <p className="muted">Use the 4-digit demo passcode.</p>
+              <p className="muted">4 digits</p>
               <Passcode
                 error={error}
                 disabled={Date.now() < lockedOutUntil}
@@ -102,13 +96,12 @@ export default function Login() {
                 }}
               />
               <p className="hint">
-                <ShieldCheck size={14} /> Demo passcode: {DEMO_USER.passcode}
+                Demo passcode <span className="keycap">{DEMO_USER.passcode}</span>
               </p>
             </div>
           )}
         </div>
         <p className="login-disclaimer">
-          <Info size={14} />
           Lumo is a fictional bank made for a UI/UX demonstration. It holds no real money and is not affiliated with any real bank. Never enter real banking credentials here — only the demo account above works, and nothing leaves your browser.
         </p>
       </section>

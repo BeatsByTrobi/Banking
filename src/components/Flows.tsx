@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownUp, Check, Copy, CreditCard, Info } from 'lucide-react'
+import { ArrowDownUp, Check, Copy, CreditCard } from 'lucide-react'
 import type { Contact, Currency, Holding, Vault } from '../data/types'
 import { convert, money, number } from '../lib/format'
 import { DemoError, useBank } from '../store/BankContext'
 import { useAuth } from '../auth/AuthContext'
-import { AmountField, Avatar, EmojiIcon, Modal, Segmented } from './ui'
+import { AmountField, Avatar, Modal, Segmented } from './ui'
+import { IconWell } from './icons'
 import { useToast } from './Toast'
 
 function useFlowError() {
@@ -30,7 +31,7 @@ function AccountSelect({ value, onChange, label }: { value: string; onChange: (i
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {state.accounts.map((a) => (
           <option key={a.id} value={a.id}>
-            {a.flag} {a.name} · {money(a.balance, a.currency)}
+            {a.name} · {money(a.balance, a.currency)}
           </option>
         ))}
       </select>
@@ -75,7 +76,7 @@ export function AddMoneyModal({ open, onClose, accountId }: { open: boolean; onC
   return (
     <Modal open={open} onClose={onClose} title={done ? undefined : 'Add money'}>
       {done ? (
-        <Success title="Money added" body={`${money(Number(value), account.currency)} is now in your ${account.name} account.`} onDone={onClose} />
+        <Success title="Money added" body={`${money(Number(value), account.currency)} is now in your ${account.name} account`} onDone={onClose} />
       ) : (
         <form
           onSubmit={(e) => {
@@ -168,7 +169,7 @@ export function ExchangeModal({ open, onClose, fromId }: { open: boolean; onClos
             </div>
           </div>
           <p className="rate-line">
-            <Info size={14} /> 1 {a.currency} = {number(rate, 4)} {b.currency} · demo rate, no fees
+            1 {a.currency} = {number(rate, 4)} {b.currency} · demo rate, no fees
           </p>
           {error && <p className="form-error">{error}</p>}
           <button className="btn primary block" disabled={!amount || from === to}>
@@ -193,8 +194,8 @@ export function DetailsModal({ open, onClose, accountId }: { open: boolean; onCl
     ['Currency', a.currency],
   ]
   return (
-    <Modal open={open} onClose={onClose} title={`${a.flag} ${a.name} account details`}>
-      <p className="muted small">These details are fictional and cannot receive real payments.</p>
+    <Modal open={open} onClose={onClose} title={`${a.name} account details`}>
+      <p className="muted small">Fictional details, they cannot receive real payments</p>
       <dl className="detail-list copyable">
         {rows.map(([k, v]) => (
           <div key={k}>
@@ -210,7 +211,7 @@ export function DetailsModal({ open, onClose, accountId }: { open: boolean; onCl
                   toast(`${k} copied`)
                 }}
               >
-                <Copy size={15} />
+                <Copy size={16} />
               </button>
             </dd>
           </div>
@@ -247,8 +248,8 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
     <Modal open onClose={onClose} title={step === 'done' ? undefined : mode === 'send' ? `Send to ${contact.name.split(' ')[0]}` : `Request from ${contact.name.split(' ')[0]}`}>
       {step === 'done' ? (
         <Success
-          title={mode === 'send' ? 'Sent!' : 'Request sent'}
-          body={mode === 'send' ? `${money(amount, currency)} is on its way to ${contact.name}.` : `We’ve asked ${contact.name} for ${money(amount, currency)}.`}
+          title={mode === 'send' ? 'Sent' : 'Request sent'}
+          body={mode === 'send' ? `${money(amount, currency)} is on its way to ${contact.name}` : `We’ve asked ${contact.name} for ${money(amount, currency)}`}
           onDone={onClose}
         />
       ) : step === 'amount' ? (
@@ -261,7 +262,7 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
           }}
         >
           <div className="recipient">
-            <Avatar name={contact.name} color={contact.color} size={56} />
+            <Avatar name={contact.name} size={48} />
             <strong>{contact.name}</strong>
             <span className="muted">{contact.handle}</span>
           </div>
@@ -269,7 +270,7 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
           {mode === 'send' ? (
             <AccountSelect value={acc} onChange={setAcc} label="From" />
           ) : (
-            <p className="muted small center">Requests are paid into your Euro account.</p>
+            <p className="muted small center">Requests are paid into your Euro account</p>
           )}
           <label className="field">
             <span>Note (optional)</span>
@@ -283,7 +284,7 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
       ) : (
         <div className="review">
           <div className="recipient">
-            <Avatar name={contact.name} color={contact.color} size={56} />
+            <Avatar name={contact.name} size={48} />
             <span className="muted">{mode === 'send' ? 'You’re sending' : 'You’re requesting'}</span>
             <strong className="review-amount">{money(amount, currency)}</strong>
           </div>
@@ -298,7 +299,7 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
               <div>
                 <dt>From</dt>
                 <dd>
-                  {account.flag} {account.name}
+                  {account.name}
                 </dd>
               </div>
             )}
@@ -370,7 +371,7 @@ export function TradeModal({ holding, onClose }: { holding: Holding | null; onCl
           onSubmit={(e) => {
             e.preventDefault()
             if (attempt(() => actions.trade(h.id, side === 'buy' ? amount : -amount)))
-              setDone(`${side === 'buy' ? 'Bought' : 'Sold'} ${number(qty, dp)} ${h.symbol} for ${money(amount)} (demo).`)
+              setDone(`${side === 'buy' ? 'Bought' : 'Sold'} ${number(qty, dp)} ${h.symbol} for ${money(amount)} (demo)`)
           }}
         >
           <Segmented
@@ -404,7 +405,7 @@ export function TradeModal({ holding, onClose }: { holding: Holding | null; onCl
           <button className={`btn block ${side === 'buy' ? 'primary' : 'danger'}`} disabled={!amount}>
             {side === 'buy' ? 'Buy' : 'Sell'} {amount ? money(amount) : ''}
           </button>
-          <p className="disclaimer">Simulated prices for fictional assets. Not investment advice.</p>
+          <p className="disclaimer">Simulated prices for fictional assets, not investment advice</p>
         </form>
       )}
     </Modal>
@@ -428,7 +429,7 @@ export function VaultModal({ vault, onClose }: { vault: Vault | null; onClose: (
   const v = state.vaults.find((x) => x.id === vault.id) ?? vault
   const amount = Number(value) || 0
   return (
-    <Modal open onClose={onClose} title={`${v.emoji} ${v.name}`}>
+    <Modal open onClose={onClose} title={v.name}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -439,7 +440,7 @@ export function VaultModal({ vault, onClose }: { vault: Vault | null; onClose: (
         }}
       >
         <div className="vault-summary">
-          <EmojiIcon emoji={v.emoji} size={56} />
+          <IconWell icon={v.icon} size={56} />
           <strong>{money(v.saved)}</strong>
           <span className="muted">of {money(v.goal)} goal · {Math.round((v.saved / v.goal) * 100)}%</span>
         </div>
