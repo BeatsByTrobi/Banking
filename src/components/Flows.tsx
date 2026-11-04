@@ -1,0 +1,339 @@
+import { useEffect, useState } from 'react'
+import { ArrowDownUp, Check, Copy } from 'lucide-react'
+import type { Contact, Currency, Vault } from '../data/types'
+import { convert, money, number } from '../lib/format'
+import { DemoError, useBank } from '../store/BankContext'
+import { useAuth } from '../auth/AuthContext'
+import { AmountField, Avatar, Modal, Segmented } from './ui'
+import { IconWell } from './icons'
+import { useToast } from './Toast'
+
+function useFlowError() {
+  const [error, setError] = useState<string | null>(null)
+  const attempt = (fn: () => void) => {
+    try {
+      fn()
+      setError(null)
+      return true
+    } catch (e) {
+      setError(e instanceof DemoError ? e.message : 'Something went wrong')
+      return false
+    }
+  }
+  return { error, setError, attempt }
+}
+
+function AccountSelect({ value, onChange, label }: { value: string; onChange: (id: string) => void; label: string }) {
+  const { state } = useBank()
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {state.accounts.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name} · {money(a.balance, a.currency)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function Success({ title, body, onDone }: { title: string; body: string; onDone: () => void }) {
+  return (
+    <div className="success">
+      <div className="success-check">
+        <Check size={36} strokeWidth={3} />
+      </div>
+      <h3>{title}</h3>
+      <p>{body}</p>
+      <button type="button" className="btn primary block" onClick={onDone} autoFocus>
+        Done
+      </button>
+    </div>
+  )
+}
+
+export function ExchangeModal({ open, onClose, fromId }: { open: boolean; onClose: () => void; fromId: string }) {
+  const { state, actions } = useBank()
+  const [from, setFrom] = useState(fromId)
+  const [to, setTo] = useState('acc-usd')
+  const [value, setValue] = useState('')
+  const [done, setDone] = useState<string | null>(null)
+  const { error, setError, attempt } = useFlowError()
+
+  useEffect(() => {
+    if (open) {
+      setFrom(fromId)
+      setTo(fromId === 'acc-usd' ? 'acc-eur' : 'acc-usd')
+      setValue('')
+      setDone(null)
+      setError(null)
+    }
+  }, [open, fromId, setError])
+
+  const a = state.accounts.find((x) => x.id === from)
+  const b = state.accounts.find((x) => x.id === to)
+  // Players with a single account have nothing to exchange between.
+  if (!a || !b) return null
+  const amount = Number(value) || 0
+  const received = convert(amount, a.currency, b.currency)
+  const rate = convert(1, a.currency, b.currency)
+
+  return (
+    <Modal open={open} onClose={onClose} title={done ? undefined : 'Exchange'}>
+      {done ? (
+        <Success title="Exchanged" body={done} onDone={onClose} />
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (attempt(() => actions.exchange(from, to, amount))) setDone(`${money(amount, a.currency)} → ${money(received, b.currency)}`)
+          }}
+        >
+          <div className="exchange-box">
+            <div className="exchange-leg">
+              <AccountSelect value={from} onChange={(v) => (v === to ? (setTo(from), setFrom(v)) : setFrom(v))} label="From" />
+              <AmountField value={value} onChange={setValue} currency={a.currency} autoFocus />
+              <small className={amount > a.balance ? 'warn' : ''}>Balance: {money(a.balance, a.currency)}</small>
+            </div>
+            <button
+              type="button"
+              className="swap-btn"
+              aria-label="Swap currencies"
+              onClick={() => {
+                setFrom(to)
+                setTo(from)
+              }}
+            >
+              <ArrowDownUp size={18} />
+            </button>
+            <div className="exchange-leg">
+              <AccountSelect value={to} onChange={(v) => (v === from ? (setFrom(to), setTo(v)) : setTo(v))} label="To" />
+              <div className="exchange-receive">{money(received, b.currency)}</div>
+              <small>Balance: {money(b.balance, b.currency)}</small>
+            </div>
+          </div>
+          <p className="rate-line">
+            1 {a.currency} = {number(rate, 4)} {b.currency} · demo rate, no fees
+          </p>
+          {error && <p className="form-error">{error}</p>}
+          <button className="btn primary block" disabled={!amount || from === to}>
+            Exchange
+          </button>
+        </form>
+      )}
+    </Modal>
+  )
+}
+
+export function DetailsModal({ open, onClose, accountId }: { open: boolean; onClose: () => void; accountId: string }) {
+  const { state } = useBank()
+  const { user } = useAuth()
+  const toast = useToast()
+  const a = state.accounts.find((x) => x.id === accountId)!
+  const rows = [
+    ['Beneficiary', `${user?.firstName} ${user?.lastName}`],
+    ['IBAN', a.iban],
+    ['BIC / SWIFT', a.bic],
+    ['Bank', 'Lumo Demo Bank (fictional)'],
+    ['Currency', a.currency],
+  ]
+  return (
+    <Modal open={open} onClose={onClose} title={`${a.name} account details`}>
+      <p className="muted small">Fictional details, they cannot receive real payments</p>
+      <dl className="detail-list copyable">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>
+              {v}
+              <button
+                type="button"
+                className="icon-btn sm"
+                aria-label={`Copy ${k}`}
+                onClick={() => {
+                  navigator.clipboard?.writeText(v).catch(() => {})
+                  toast(`${k} copied`)
+                }}
+              >
+                <Copy size={16} />
+              </button>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Modal>
+  )
+}
+
+/** Send or request money from a contact: amount → review → success. */
+export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; mode: 'send' | 'request'; onClose: () => void }) {
+  const { state, actions } = useBank()
+  const [acc, setAcc] = useState('acc-eur')
+  const [value, setValue] = useState('')
+  const [note, setNote] = useState('')
+  const [step, setStep] = useState<'amount' | 'review' | 'done'>('amount')
+  const { error, setError, attempt } = useFlowError()
+
+  useEffect(() => {
+    setAcc('acc-eur')
+    setValue('')
+    setNote('')
+    setStep('amount')
+    setError(null)
+  }, [contact, mode, setError])
+
+  if (!contact) return null
+  const account = state.accounts.find((a) => a.id === acc)!
+  const currency: Currency = mode === 'request' ? 'EUR' : account.currency
+  const amount = Number(value) || 0
+  const over = mode === 'send' && amount > account.balance
+
+  return (
+    <Modal open onClose={onClose} title={step === 'done' ? undefined : mode === 'send' ? `Send to ${contact.name.split(' ')[0]}` : `Request from ${contact.name.split(' ')[0]}`}>
+      {step === 'done' ? (
+        <Success
+          title={mode === 'send' ? 'Sent' : 'Request sent'}
+          body={mode === 'send' ? `${money(amount, currency)} is on its way to ${contact.name}` : `We’ve asked ${contact.name} for ${money(amount, currency)}`}
+          onDone={onClose}
+        />
+      ) : step === 'amount' ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (over) return setError(`Insufficient demo funds in your ${account.currency} account`)
+            setError(null)
+            setStep('review')
+          }}
+        >
+          <div className="recipient">
+            <Avatar name={contact.name} size={48} />
+            <strong>{contact.name}</strong>
+            <span className="muted">{contact.handle}</span>
+          </div>
+          <AmountField value={value} onChange={setValue} currency={currency} autoFocus />
+          {mode === 'send' ? (
+            <AccountSelect value={acc} onChange={setAcc} label="From" />
+          ) : (
+            <p className="muted small center">Requests are paid into your Euro account</p>
+          )}
+          <label className="field">
+            <span>Note (optional)</span>
+            <input value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} placeholder="What’s it for?" />
+          </label>
+          {(error || over) && <p className="form-error">{error ?? `Insufficient demo funds in your ${account.currency} account`}</p>}
+          <button className="btn primary block" disabled={!amount || over}>
+            Continue
+          </button>
+        </form>
+      ) : (
+        <div className="review">
+          <div className="recipient">
+            <Avatar name={contact.name} size={48} />
+            <span className="muted">{mode === 'send' ? 'You’re sending' : 'You’re requesting'}</span>
+            <strong className="review-amount">{money(amount, currency)}</strong>
+          </div>
+          <dl className="detail-list">
+            <div>
+              <dt>{mode === 'send' ? 'To' : 'From'}</dt>
+              <dd>
+                {contact.name} · {contact.handle}
+              </dd>
+            </div>
+            {mode === 'send' && (
+              <div>
+                <dt>From</dt>
+                <dd>
+                  {account.name}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Fee</dt>
+              <dd>Free</dd>
+            </div>
+            <div>
+              <dt>Arrives</dt>
+              <dd>Instantly</dd>
+            </div>
+            {note && (
+              <div>
+                <dt>Note</dt>
+                <dd>{note}</dd>
+              </div>
+            )}
+          </dl>
+          {error && <p className="form-error">{error}</p>}
+          <div className="row-actions">
+            <button type="button" className="btn ghost" onClick={() => setStep('amount')}>
+              Back
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              autoFocus
+              onClick={() => {
+                if (attempt(() => (mode === 'send' ? actions.send(contact.id, acc, amount, note || undefined) : actions.request(contact.id, amount, note || undefined)))) setStep('done')
+              }}
+            >
+              {mode === 'send' ? `Send ${money(amount, currency)}` : 'Send request'}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+export function VaultModal({ vault, onClose }: { vault: Vault | null; onClose: () => void }) {
+  const { state, actions } = useBank()
+  const [dir, setDir] = useState<'in' | 'out'>('in')
+  const [value, setValue] = useState('')
+  const { error, setError, attempt } = useFlowError()
+  const toast = useToast()
+
+  useEffect(() => {
+    setDir('in')
+    setValue('')
+    setError(null)
+  }, [vault, setError])
+
+  if (!vault) return null
+  const v = state.vaults.find((x) => x.id === vault.id) ?? vault
+  const amount = Number(value) || 0
+  return (
+    <Modal open onClose={onClose} title={v.name}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (attempt(() => actions.moveToVault(v.id, dir === 'in' ? amount : -amount))) {
+            toast(dir === 'in' ? `${money(amount)} added to ${v.name}` : `${money(amount)} withdrawn`)
+            onClose()
+          }
+        }}
+      >
+        <div className="vault-summary">
+          <IconWell icon={v.icon} size={56} />
+          <strong>{money(v.saved)}</strong>
+          <span className="muted">of {money(v.goal)} goal · {Math.round((v.saved / v.goal) * 100)}%</span>
+        </div>
+        <Segmented
+          label="Direction"
+          value={dir}
+          onChange={setDir}
+          options={[
+            { value: 'in', label: 'Add' },
+            { value: 'out', label: 'Withdraw' },
+          ]}
+        />
+        <AmountField value={value} onChange={setValue} currency="EUR" autoFocus />
+        <p className="muted small center">{dir === 'in' ? 'From' : 'To'} your Euro account · {money(state.accounts.find((a) => a.id === 'acc-eur')!.balance)} available</p>
+        {error && <p className="form-error">{error}</p>}
+        <button className="btn primary block" disabled={!amount}>
+          {dir === 'in' ? 'Add to vault' : 'Withdraw'}
+        </button>
+      </form>
+    </Modal>
+  )
+}
