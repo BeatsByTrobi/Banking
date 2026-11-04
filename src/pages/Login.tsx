@@ -1,29 +1,31 @@
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { DEMO_USER, useAuth } from '../auth/AuthContext'
 import { Passcode } from '../components/Passcode'
 import { BankCard } from '../components/BankCard'
 import { Logo } from '../components/Layout'
-import { STARTING_BALANCE } from '../data/seed'
-import { UITKERING } from '../store/BankContext'
+import { useSite } from '../store/Site'
 import { money } from '../lib/format'
 
 type Step = 'email' | 'passcode' | 'signup' | 'choose' | 'confirm'
 
 export default function Login() {
-  const { isAuthenticated, checkEmail, emailTaken, login, signup, lockedOutUntil } = useAuth()
+  const { isAuthenticated, user, notice, login, signup } = useAuth()
+  const { settings } = useSite()
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/'
-  const [step, setStep] = useState<Step>('email')
-  const [email, setEmail] = useState('')
+  const wantsDemo = !!(location.state as { demo?: boolean } | null)?.demo
+  const [step, setStep] = useState<Step>(wantsDemo ? 'passcode' : location.pathname === '/signup' ? 'signup' : 'email')
+  const [email, setEmail] = useState(wantsDemo ? DEMO_USER.email : '')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [chosen, setChosen] = useState('')
   const [error, setError] = useState<string>()
 
-  if (isAuthenticated) return <Navigate to={from} replace />
+  if (isAuthenticated) return <Navigate to={user?.role === 'admin' ? '/admin' : from} replace />
+  const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
 
   const go = (s: Step) => {
     setError(undefined)
@@ -35,10 +37,10 @@ export default function Login() {
       <section className="login-hero">
         <Logo />
         <div className="login-hero-copy">
-          <h1>A bank account to play with, using pretend money</h1>
+          <h1>The bank for your larp</h1>
           <p>
-            Start with {money(STARTING_BALANCE).replace('.00', '')}, collect a {money(UITKERING).replace('.00', '')} Uitkering every day, try your luck at the casino or invest in real stocks at
-            live prices. None of the money is real.
+            Every character starts with {money(settings.startingBalance).replace('.00', '')} and collects a {money(settings.uitkering).replace('.00', '')} Uitkering every day. Play the casino, trade real
+            stocks at live prices, and follow news from the bank. The money only exists in the game.
           </p>
         </div>
         <div className="login-card" aria-hidden>
@@ -56,13 +58,13 @@ export default function Login() {
               noValidate
               onSubmit={(e) => {
                 e.preventDefault()
-                const r = checkEmail(email)
-                if (!r.ok) return setError(r.error)
+                if (!validEmail(email)) return setError('Enter a valid email address.')
                 go('passcode')
               }}
             >
               <h2>Log in</h2>
               <p className="muted">Use the email you signed up with</p>
+              {notice && <p className="form-error">{notice}</p>}
               <label className="field">
                 <span>Email</span>
                 <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoFocus aria-invalid={!!error} />
@@ -106,7 +108,6 @@ export default function Login() {
               <p className="muted">4 digits</p>
               <Passcode
                 error={error}
-                disabled={Date.now() < lockedOutUntil}
                 onComplete={async (code) => {
                   const r = await login(email, code)
                   if (!r.ok) {
@@ -131,8 +132,8 @@ export default function Login() {
               onSubmit={(e) => {
                 e.preventDefault()
                 if (!firstName.trim() || !lastName.trim()) return setError('Enter your first and last name.')
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter a valid email address.')
-                if (emailTaken(email)) return setError('An account with this email already exists in this browser.')
+                if (!validEmail(email)) return setError('Enter a valid email address.')
+                if (email.trim().toLowerCase() === DEMO_USER.email) return setError('That email belongs to the demo account.')
                 go('choose')
               }}
             >
@@ -140,7 +141,8 @@ export default function Login() {
                 <ArrowLeft size={16} /> Log in instead
               </button>
               <h2>Create an account</h2>
-              <p className="muted">You start with {money(STARTING_BALANCE)} in pretend money</p>
+              <p className="muted">Your character starts with {money(settings.startingBalance)} in Larp Bank money</p>
+              {!settings.signupsOpen && <p className="form-error">Sign-ups are closed at the moment. Ask your game organisers.</p>}
               <div className="field-row">
                 <label className="field">
                   <span>First name</span>
@@ -194,6 +196,8 @@ export default function Login() {
                   }
                   const r = await signup({ firstName, lastName, email, passcode: code })
                   if (!r.ok) {
+                    // Problems with the details (e.g. email taken) are fixed on the first step.
+                    setStep('signup')
                     setError(r.error)
                     return false
                   }
@@ -205,8 +209,10 @@ export default function Login() {
           )}
         </div>
         <p className="login-disclaimer">
-          Lumo is a game with pretend money, made as a UI/UX demonstration. It is not a bank and holds no real money. Accounts are stored only in this browser. Never enter real
-          banking details or a real PIN.
+          Lumo is a Larp Bank for live-action roleplay. It is not a real bank and holds no real money. Never enter real banking details or a real PIN.{' '}
+          <Link to="/welcome" className="link-btn inline">
+            About Larp Bank
+          </Link>
         </p>
       </section>
     </div>

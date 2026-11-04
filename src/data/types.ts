@@ -1,4 +1,4 @@
-// Domain types for the Lumo demo bank. Everything here is fictional demo data.
+// Domain types for Lumo, the Larp Bank. All money here is in-game money.
 
 export type Currency = 'EUR' | 'USD' | 'GBP'
 
@@ -149,4 +149,6 @@ export interface BankState {
   watchlist: string[]
   /** Stake on the table for a hand still in play (blackjack). */
   activeBet?: { game: CasinoGame; amount: number }
+  /** Admin grants already booked, so a retry never pays twice. */
+  appliedGrants?: string[]
 }

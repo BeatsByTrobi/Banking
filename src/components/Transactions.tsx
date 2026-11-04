@@ -99,10 +99,10 @@ function TransactionDetail({ t, onClose }: { t: Transaction | null; onClose: () 
           ))}
         </dl>
         <div className="row-actions">
-          <button type="button" className="btn ghost" onClick={() => toast('Statement generated (demo)')}>
+          <button type="button" className="btn ghost" onClick={() => toast('Statement generated')}>
             Get statement
           </button>
-          <button type="button" className="btn ghost" onClick={() => toast('Thanks — we’ve noted this (demo)')}>
+          <button type="button" className="btn ghost" onClick={() => toast('Thanks, the bank has noted this')}>
             Report an issue
           </button>
         </div>

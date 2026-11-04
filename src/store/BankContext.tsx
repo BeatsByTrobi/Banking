@@ -1,17 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { STATE_VERSION } from '../data/seed'
 import { useToast } from '../components/Toast'
+import { useSite } from './Site'
 import type { BankState, CardDesign, CardSettings, CasinoGame, Currency, Holding, IconKey, Transaction } from '../data/types'
 import { convert, daysBetween, localDate, money, uid } from '../lib/format'
 
-export const UITKERING = 100
 const MAX_BACKPAY_DAYS = 7
 const GAME_LABEL: Record<CasinoGame, string> = { blackjack: 'Blackjack', slots: 'Slots', roulette: 'Roulette' }
 const GAME_ICON: Record<CasinoGame, IconKey> = { blackjack: 'spade', slots: 'cherry', roulette: 'roulette' }
 
 export const storageKey = (userId: string) => `lumo-bank:${userId}`
 
-function load(userId: string, fresh: () => BankState): BankState {
+/** Load a browser-only state (the demo sandbox). */
+export function loadLocal(userId: string, fresh: () => BankState): BankState {
   try {
     const raw = localStorage.getItem(storageKey(userId))
     if (raw) {
@@ -24,8 +25,16 @@ function load(userId: string, fresh: () => BankState): BankState {
   return fresh()
 }
 
+export function saveLocal(userId: string, state: BankState) {
+  try {
+    localStorage.setItem(storageKey(userId), JSON.stringify(state))
+  } catch {
+    /* ignore quota / private-mode errors; the sandbox still works in memory */
+  }
+}
+
 /** A blackjack hand abandoned mid-play (page closed) loses its stake. */
-function forfeitOpenBet(s: BankState): BankState {
+export function forfeitOpenBet(s: BankState): BankState {
   if (!s.activeBet) return s
   const { game, amount } = s.activeBet
   const next = { ...s, activeBet: undefined }
@@ -62,23 +71,24 @@ function account(s: BankState, id: string) {
 function requireFunds(s: BankState, id: string, amount: number) {
   const a = account(s, id)
   if (!(amount > 0)) throw new DemoError('Enter an amount greater than zero')
-  if (a.balance < amount) throw new DemoError(`Insufficient demo funds in your ${a.currency} account`)
+  if (a.balance < amount) throw new DemoError(`Not enough money in your ${a.currency} account`)
   return a
 }
 
-function useBankStore(userId: string, fresh: () => BankState) {
-  const [state, setState] = useState<BankState>(() => load(userId, fresh))
+function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh: () => BankState) {
+  const [state, setState] = useState<BankState>(initial)
   // A ref mirrors the latest state so actions can validate synchronously and
   // throw a DemoError the calling UI can show as a friendly message.
   const ref = useRef(state)
 
+  const first = useRef(true)
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey(userId), JSON.stringify(state))
-    } catch {
-      /* ignore quota / private-mode errors; the demo still works in memory */
+    if (first.current) {
+      first.current = false
+      return
     }
-  }, [state, userId])
+    persist(state)
+  }, [state, persist])
 
   const run = useCallback((fn: (s: BankState) => BankState) => {
     const next = fn(ref.current)
@@ -91,19 +101,29 @@ function useBankStore(userId: string, fresh: () => BankState) {
       reset: () => run(() => fresh()),
 
       /** Pays the daily Uitkering for every day since the last payout (up to a week back). Returns the amount paid. */
-      payUitkering() {
+      payUitkering(amount: number) {
         let paid = 0
         const today = localDate()
         if (ref.current.lastUitkering >= today) return 0
         run((s) => {
           const days = Math.min(MAX_BACKPAY_DAYS, Math.max(0, daysBetween(s.lastUitkering, today)))
           if (days === 0) return { ...s, lastUitkering: today }
-          paid = days * UITKERING
+          paid = days * amount
+          if (paid <= 0) return { ...s, lastUitkering: today }
           let next = adjust({ ...s, lastUitkering: today }, 'acc-eur', paid)
           next = addTx(next, { accountId: 'acc-eur', title: 'Uitkering', subtitle: days === 1 ? 'Daily payout' : `${days} days of payouts`, amount: paid, currency: 'EUR', category: 'income', icon: 'benefit' })
           return withNotification(next, 'Uitkering received', `${money(paid)} was added to your Euro account`)
         })
         return paid
+      },
+
+      /** Apply a balance adjustment sent by the bank's admins. */
+      applyGrant(g: { id: string; amount: number; reason: string }) {
+        run((s) => {
+          if (s.appliedGrants?.includes(g.id)) return s
+          const next = { ...adjust(s, 'acc-eur', g.amount), appliedGrants: [...(s.appliedGrants ?? []), g.id].slice(-200) }
+          return addTx(next, { accountId: 'acc-eur', title: 'Larp Bank', subtitle: g.reason, amount: g.amount, currency: 'EUR', category: g.amount > 0 ? 'income' : 'transfers', icon: 'benefit' })
+        })
       },
 
       /** Put money on the table for a hand in play; can be called again to double down. */
@@ -227,7 +247,7 @@ function useBankStore(userId: string, fresh: () => BankState) {
           monthlyLimit: 1000,
           settings: { online: true, contactless: false, atm: false, abroad: true },
         }
-        run((s) => withNotification({ ...s, cards: [...s.cards, card] }, 'New virtual card', `“${card.label}” is ready to use (demo).`))
+        run((s) => withNotification({ ...s, cards: [...s.cards, card] }, 'New virtual card', `“${card.label}” is ready to use`))
         return card.id
       },
 
@@ -315,21 +335,24 @@ function useBankStore(userId: string, fresh: () => BankState) {
 type Store = ReturnType<typeof useBankStore>
 const BankContext = createContext<Store | null>(null)
 
-export function BankProvider({ userId, fresh, children }: { userId: string; fresh: () => BankState; children: ReactNode }) {
-  const store = useBankStore(userId, fresh)
+export function BankProvider({ initial, persist, fresh, children }: { initial: BankState; persist: (s: BankState) => void; fresh: () => BankState; children: ReactNode }) {
+  const store = useBankStore(initial, persist, fresh)
   const toast = useToast()
+  const { settings, online } = useSite()
   const { payUitkering } = store.actions
 
   // The Uitkering lands once per calendar day: on load, and when the date rolls over.
+  // Wait for the server's settings so the admin-configured amount is used.
   useEffect(() => {
+    if (online === null) return
     const check = () => {
-      const paid = payUitkering()
+      const paid = payUitkering(settings.uitkering)
       if (paid > 0) toast(`Uitkering received: ${money(paid)}`)
     }
     check()
     const t = window.setInterval(check, 60_000)
     return () => window.clearInterval(t)
-  }, [payUitkering, toast])
+  }, [payUitkering, toast, settings.uitkering, online])
 
   return <BankContext.Provider value={store}>{children}</BankContext.Provider>
 }

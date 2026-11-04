@@ -61,7 +61,7 @@ export function BankCard({ card, revealed = false, compact = false, holder }: { 
         <div className="bank-card-bottom">
           <div>
             <small>Card holder</small>
-            <span>{holder ?? 'Demo User'}</span>
+            <span>{holder ?? 'Card holder'}</span>
           </div>
           <div>
             <small>Expires</small>

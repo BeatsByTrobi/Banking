@@ -115,7 +115,7 @@ export function ExchangeModal({ open, onClose, fromId }: { open: boolean; onClos
             </div>
           </div>
           <p className="rate-line">
-            1 {a.currency} = {number(rate, 4)} {b.currency} · demo rate, no fees
+            1 {a.currency} = {number(rate, 4)} {b.currency} · Larp Bank rate, no fees
           </p>
           {error && <p className="form-error">{error}</p>}
           <button className="btn primary block" disabled={!amount || from === to}>
@@ -136,7 +136,7 @@ export function DetailsModal({ open, onClose, accountId }: { open: boolean; onCl
     ['Beneficiary', `${user?.firstName} ${user?.lastName}`],
     ['IBAN', a.iban],
     ['BIC / SWIFT', a.bic],
-    ['Bank', 'Lumo Demo Bank (fictional)'],
+    ['Bank', 'Lumo Larp Bank'],
     ['Currency', a.currency],
   ]
   return (
@@ -202,7 +202,7 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (over) return setError(`Insufficient demo funds in your ${account.currency} account`)
+            if (over) return setError(`Not enough money in your ${account.currency} account`)
             setError(null)
             setStep('review')
           }}
@@ -222,7 +222,7 @@ export function SendFlow({ contact, mode, onClose }: { contact: Contact | null; 
             <span>Note (optional)</span>
             <input value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} placeholder="What’s it for?" />
           </label>
-          {(error || over) && <p className="form-error">{error ?? `Insufficient demo funds in your ${account.currency} account`}</p>}
+          {(error || over) && <p className="form-error">{error ?? `Not enough money in your ${account.currency} account`}</p>}
           <button className="btn primary block" disabled={!amount || over}>
             Continue
           </button>

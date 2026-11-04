@@ -11,7 +11,13 @@ const cache = new Map()
 
 export async function handleMarketRequest(req, res) {
   const url = new URL(req.url, 'http://local')
-  if (req.method !== 'GET' || !ALLOWED.some((re) => re.test(url.pathname))) {
+  let path
+  try {
+    path = decodeURIComponent(url.pathname)
+  } catch {
+    path = ''
+  }
+  if (req.method !== 'GET' || !ALLOWED.some((re) => re.test(path))) {
     res.statusCode = 404
     res.setHeader('content-type', 'application/json')
     return res.end('{"error":"not found"}')
@@ -35,11 +41,13 @@ export async function handleMarketRequest(req, res) {
   res.end(body)
 }
 
-/** Vite plugin: mounts the proxy at /api/yahoo for `vite` and `vite preview`. */
-export function marketProxy() {
+/** Vite plugin: mounts the market proxy (/api/yahoo) and the Larp Bank API (/api) for `vite` and `vite preview`. */
+export function larpServer() {
   // Block body on purpose: a function returned from configureServer is treated by Vite as a post-hook.
-  const mount = (server) => {
+  const mount = async (server) => {
+    const { handleApi } = await import('./api.mjs')
     server.middlewares.use('/api/yahoo', (req, res) => handleMarketRequest(req, res))
+    server.middlewares.use('/api', (req, res) => handleApi(req, res))
   }
-  return { name: 'lumo-market-proxy', configureServer: mount, configurePreviewServer: mount }
+  return { name: 'larp-bank-server', configureServer: mount, configurePreviewServer: mount }
 }

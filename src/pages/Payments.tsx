@@ -28,7 +28,7 @@ export default function PaymentsPage() {
     <div className="page">
       <header className="page-head">
         <h1>Payments</h1>
-        <p className="muted">Send and request demo money from friends, instantly and free</p>
+        <p className="muted">Send and request Larp Bank money from other characters, instantly and free</p>
       </header>
 
       <div className="action-tiles">
@@ -46,7 +46,7 @@ export default function PaymentsPage() {
           <strong>Request</strong>
           <small>Get paid back</small>
         </button>
-        <button type="button" className="action-tile" onClick={() => toast('Bill splitting is coming soon to this demo')}>
+        <button type="button" className="action-tile" onClick={() => toast('Bill splitting is coming soon')}>
           <span className="tile-icon">
             <Split size={18} />
           </span>

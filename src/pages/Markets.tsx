@@ -7,6 +7,7 @@ import { money } from '../lib/format'
 import { price, searchSymbols, type SearchResult } from '../lib/market'
 import { Sparkline } from '../components/Charts'
 import { Empty, Section } from '../components/ui'
+import { LiveMarket } from '../components/LiveMarket'
 
 export function LiveStatus() {
   const { status } = useMarket()
@@ -93,6 +94,10 @@ export default function MarketsPage() {
         </div>
         <LiveStatus />
       </header>
+
+      <Section className="portfolio">
+        <LiveMarket height={260} />
+      </Section>
 
       <div className="stat-tiles three">
         <div className="stat-tile">
