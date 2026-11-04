@@ -71,7 +71,7 @@ export default function CardsPage() {
       <header className="page-head row">
         <div>
           <h1>Cards</h1>
-          <p className="muted">Freeze, reveal and control your demo cards</p>
+          <p className="muted">Freeze, reveal and control your Larp Bank cards</p>
         </div>
         <button type="button" className="btn primary" onClick={() => setCreating(true)}>
           <Plus size={18} /> New card
@@ -199,7 +199,7 @@ export default function CardsPage() {
       </Modal>
 
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Terminate card?">
-        <p className="muted">“{card.label}” will stop working immediately. This can’t be undone (but it’s only a demo).</p>
+        <p className="muted">“{card.label}” will stop working immediately. This can’t be undone.</p>
         <div className="row-actions">
           <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)}>
             Keep card

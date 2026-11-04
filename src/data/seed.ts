@@ -81,9 +81,9 @@ export function createSeedState(now = new Date()): BankState {
   }
 
   const accounts: Account[] = [
-    { id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: 8452.37, iban: 'LU00 0000 DEMO 0000 4821', bic: 'LUMODEMOXXX' },
-    { id: 'acc-usd', name: 'US Dollar', currency: 'USD', balance: 1240.5, iban: 'LU00 0000 DEMO 0000 7730', bic: 'LUMODEMOXXX' },
-    { id: 'acc-gbp', name: 'British Pound', currency: 'GBP', balance: 615.2, iban: 'LU00 0000 DEMO 0000 1964', bic: 'LUMODEMOXXX' },
+    { id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: 8452.37, iban: 'LU00 0000 LARP 0000 4821', bic: 'LUMOLARPXXX' },
+    { id: 'acc-usd', name: 'US Dollar', currency: 'USD', balance: 1240.5, iban: 'LU00 0000 LARP 0000 7730', bic: 'LUMOLARPXXX' },
+    { id: 'acc-gbp', name: 'British Pound', currency: 'GBP', balance: 615.2, iban: 'LU00 0000 LARP 0000 1964', bic: 'LUMOLARPXXX' },
   ]
 
   const cards: Card[] = [
@@ -249,15 +249,15 @@ function cardNumber() {
 }
 
 /** A brand-new player: one euro account with the starting balance, one card, nothing else. */
-export function createFreshState(now = new Date()): BankState {
+export function createFreshState(now = new Date(), startingBalance = STARTING_BALANCE): BankState {
   const exp = new Date(now)
   exp.setFullYear(exp.getFullYear() + 4)
   const created = now.toISOString()
   return {
     version: STATE_VERSION,
-    accounts: [{ id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: STARTING_BALANCE, iban: `LU00 0000 DEMO ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')} ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`, bic: 'LUMODEMOXXX' }],
+    accounts: [{ id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: startingBalance, iban: `LU00 0000 LARP ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')} ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`, bic: 'LUMOLARPXXX' }],
     transactions: [
-      { id: 't-start', accountId: 'acc-eur', title: 'Starting balance', subtitle: 'Welcome to Lumo', amount: STARTING_BALANCE, currency: 'EUR', date: created, category: 'income', icon: 'wallet', status: 'completed' },
+      { id: 't-start', accountId: 'acc-eur', title: 'Starting balance', subtitle: 'Welcome to Lumo', amount: startingBalance, currency: 'EUR', date: created, category: 'income', icon: 'wallet', status: 'completed' },
     ],
     contacts: [],
     cards: [
@@ -271,7 +271,7 @@ export function createFreshState(now = new Date()): BankState {
     vaults: [],
     scheduled: [],
     requests: [],
-    notifications: [{ id: 'n-welcome', title: 'Welcome to Lumo', body: 'You start with €1,000. A daily Uitkering lands in your account every day.', date: created, read: false }],
+    notifications: [{ id: 'n-welcome', title: 'Welcome to Lumo', body: `Your Larp Bank account is open with €${startingBalance.toLocaleString('en-IE')}. A daily Uitkering lands in your account every day.`, date: created, read: false }],
     lastUitkering: localDate(now),
     watchlist: DEFAULT_WATCHLIST,
   }

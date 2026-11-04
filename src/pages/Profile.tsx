@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { LogOut, RotateCcw, Trash2 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { usePrefs, type ThemePref } from '../store/Prefs'
-import { UITKERING, useBank } from '../store/BankContext'
+import { useBank } from '../store/BankContext'
+import { useSite } from '../store/Site'
 import { money } from '../lib/format'
 import { Avatar, Modal, Section, Segmented, Toggle } from '../components/ui'
 import { useToast } from '../components/Toast'
@@ -11,6 +12,7 @@ export default function ProfilePage() {
   const { user, logout, lock, deleteAccount } = useAuth()
   const { prefs, setPref } = usePrefs()
   const { actions } = useBank()
+  const { settings } = useSite()
   const toast = useToast()
   const [confirmReset, setConfirmReset] = useState(false)
   if (!user) return null
@@ -40,7 +42,7 @@ export default function ProfilePage() {
           </div>
           <div>
             <dt>Daily Uitkering</dt>
-            <dd>{money(UITKERING)}</dd>
+            <dd>{money(settings.uitkering)}</dd>
           </div>
         </dl>
       </Section>
@@ -87,7 +89,7 @@ export default function ProfilePage() {
         <div className="setting-row">
           <span>
             <strong>Biometric login</strong>
-            <small>Simulated, the demo always asks for the passcode</small>
+            <small>Simulated, Larp Bank always asks for the passcode</small>
           </span>
           <Toggle checked={prefs.biometrics} label="Biometric login" onChange={(v) => setPref('biometrics', v)} />
         </div>
@@ -121,8 +123,7 @@ export default function ProfilePage() {
 
       <Section title="About Lumo">
         <p className="muted">
-          Lumo is a game with pretend money, built to showcase banking UI/UX. Nothing can be bought, deposited or cashed out. Stock prices are real, the money is not. Your account is
-          stored only in this browser.
+          Lumo is a Larp Bank: a banking app for live-action roleplay. Its money only exists in the game and can’t be bought, deposited or cashed out. Stock prices are real, the money is not.
         </p>
         <div className="row-actions start">
           <button type="button" className="btn ghost" onClick={() => setConfirmReset(true)}>
@@ -136,7 +137,7 @@ export default function ProfilePage() {
               </>
             )}
           </button>
-          <button type="button" className="btn danger" onClick={logout}>
+          <button type="button" className="btn danger" onClick={() => logout()}>
             <LogOut size={16} /> Log out
           </button>
         </div>
@@ -157,7 +158,7 @@ export default function ProfilePage() {
             className={`btn ${user.isDemo ? 'primary' : 'danger'}`}
             onClick={() => {
               setConfirmReset(false)
-              if (!user.isDemo) return deleteAccount()
+              if (!user.isDemo) return void deleteAccount()
               actions.reset()
               toast('Demo data reset')
             }}

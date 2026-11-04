@@ -9,6 +9,7 @@ import { BigBalance, Money, Modal, Progress, Section, Avatar } from '../componen
 import { TransactionList } from '../components/Transactions'
 import { DetailsModal, ExchangeModal, VaultModal } from '../components/Flows'
 import { UitkeringCard } from '../components/Uitkering'
+import { NewsSection } from './News'
 import { useMarket } from '../store/Market'
 import { BankCard } from '../components/BankCard'
 import { useToast } from '../components/Toast'
@@ -102,6 +103,8 @@ export default function HomePage() {
               </Link>
             )}
           </section>
+
+          <NewsSection />
 
           <Section
             title="Transactions"

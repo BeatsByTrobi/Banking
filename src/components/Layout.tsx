@@ -1,36 +1,56 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Home, ArrowLeftRight, CreditCard, Dices, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Home, ArrowLeftRight, CreditCard, Dices, Inbox, Megaphone, Newspaper, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useBank } from '../store/BankContext'
+import { useSite } from '../store/Site'
+import { useSync } from '../store/Sync'
 import { usePrefs } from '../store/Prefs'
 import { relative } from '../lib/format'
 import { Avatar } from './ui'
 
-const NAV = [
+type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; mobile?: boolean; flag?: 'casinoEnabled' | 'marketsEnabled' }
+const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/payments', label: 'Payments', icon: ArrowLeftRight },
   { to: '/cards', label: 'Cards', icon: CreditCard, mobile: false },
-  { to: '/casino', label: 'Casino', icon: Dices },
-  { to: '/markets', label: 'Markets', icon: TrendingUp },
+  { to: '/casino', label: 'Casino', icon: Dices, flag: 'casinoEnabled' },
+  { to: '/markets', label: 'Markets', icon: TrendingUp, flag: 'marketsEnabled' },
+  { to: '/news', label: 'News', icon: Newspaper, mobile: false },
+  { to: '/inbox', label: 'Inbox', icon: Inbox, mobile: false },
   { to: '/analytics', label: 'Analytics', icon: PieChart },
 ]
+
+function useNav() {
+  const { settings } = useSite()
+  return NAV.filter((n) => !n.flag || settings[n.flag])
+}
 
 export function Logo() {
   return (
     <span className="logo">
       <span className="logo-mark" aria-hidden />
       lumo
-      <span className="specimen">Specimen</span>
+      <span className="specimen">Larp Bank</span>
     </span>
   )
 }
 
+type BellItem = { id: string; title: string; body: string; date: string; read: boolean; link?: string | null; server: boolean; kind?: string }
+
 function Notifications() {
   const { state, actions } = useBank()
+  const sync = useSync()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const unread = state.notifications.filter((n) => !n.read).length
+  const { pathname } = useLocation()
+  useEffect(() => setOpen(false), [pathname])
+  const items: BellItem[] = [
+    ...sync.notifications.map((n) => ({ id: n.id, title: n.title, body: n.body, date: n.createdAt, read: n.read, link: n.link, server: true, kind: n.kind })),
+    ...state.notifications.map((n) => ({ id: n.id, title: n.title, body: n.body, date: n.date, read: n.read, server: false })),
+  ].sort((a, b) => b.date.localeCompare(a.date))
+  const unread = items.filter((n) => !n.read).length
 
   useEffect(() => {
     if (!open) return
@@ -44,34 +64,74 @@ function Notifications() {
     }
   }, [open])
 
+  const markAll = () => {
+    actions.markNotificationsRead()
+    sync.markRead('all')
+  }
+
   return (
     <div className="popover-wrap" ref={ref}>
       <button type="button" className="icon-btn" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Bell size={18} />
-        {unread > 0 && <span className="dot-badge">{unread}</span>}
+        {unread > 0 && <span className="dot-badge">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
         <div className="popover">
           <header>
             <strong>Notifications</strong>
             {unread > 0 && (
-              <button type="button" className="link-btn" onClick={actions.markNotificationsRead}>
+              <button type="button" className="link-btn" onClick={markAll}>
                 Mark all read
               </button>
             )}
           </header>
           <ul>
-            {state.notifications.length === 0 && <li className="muted">You’re all caught up.</li>}
-            {state.notifications.map((n) => (
+            {items.length === 0 && <li className="muted">You’re all caught up</li>}
+            {items.slice(0, 40).map((n) => (
               <li key={n.id} className={n.read ? '' : 'unread'}>
-                <strong>{n.title}</strong>
-                <span>{n.body}</span>
-                <small>{relative(n.date)}</small>
+                <button
+                  type="button"
+                  className="notif"
+                  onClick={() => {
+                    if (n.server && !n.read) sync.markRead([n.id])
+                    if (n.link) {
+                      setOpen(false)
+                      navigate(n.link)
+                    }
+                  }}
+                >
+                  {n.kind && n.kind !== 'notification' && <span className="notif-kind">{n.kind === 'news' ? 'News' : 'Newsletter'}</span>}
+                  <strong>{n.title}</strong>
+                  {n.body && <span>{n.body}</span>}
+                  <small>{relative(n.date)}</small>
+                </button>
               </li>
             ))}
           </ul>
+          <footer>
+            <Link to="/inbox" className="link-btn" onClick={() => setOpen(false)}>
+              Open inbox
+            </Link>
+          </footer>
         </div>
       )}
+    </div>
+  )
+}
+
+/** Site-wide message set by the bank's admins. */
+function Announcement() {
+  const { settings } = useSite()
+  const [hidden, setHidden] = useState<string | null>(null)
+  const a = settings.announcement
+  if (!a.active || !a.text || hidden === a.text) return null
+  return (
+    <div className="announcement" role="status">
+      <Megaphone size={16} />
+      <span>{a.text}</span>
+      <button type="button" className="icon-btn sm" aria-label="Dismiss announcement" onClick={() => setHidden(a.text)}>
+        <X size={16} />
+      </button>
     </div>
   )
 }
@@ -114,6 +174,7 @@ function TopBar() {
 }
 
 export function AppLayout() {
+  const nav = useNav()
   const { user, logout } = useAuth()
   const location = useLocation()
   useEffect(() => {
@@ -125,7 +186,7 @@ export function AppLayout() {
       <aside className="sidebar">
         <Logo />
         <nav aria-label="Main">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className="nav-item">
               <Icon size={18} />
               {label}
@@ -137,7 +198,7 @@ export function AppLayout() {
           </NavLink>
         </nav>
         <div className="sidebar-foot">
-          <p className="demo-note">Pretend money only. Nothing here can be bought or cashed out</p>
+          <p className="demo-note">Larp Bank money only exists in the game. It can’t be bought or cashed out</p>
           <div className="sidebar-user">
             <Avatar name={`${user?.firstName} ${user?.lastName}`} size={32} />
             <span>
@@ -146,7 +207,7 @@ export function AppLayout() {
               </strong>
               <small>{user?.plan}</small>
             </span>
-            <button type="button" className="icon-btn sm" onClick={logout} aria-label="Log out" title="Log out">
+            <button type="button" className="icon-btn sm" onClick={() => logout()} aria-label="Log out" title="Log out">
               <LogOut size={16} />
             </button>
           </div>
@@ -154,13 +215,14 @@ export function AppLayout() {
       </aside>
       <div className="main">
         <TopBar />
+        <Announcement />
         <main className="content" id="content">
           <Outlet />
         </main>
-        <footer className="app-foot">Lumo is a game with pretend money, built as a UI/UX showcase. It is not a bank: no real accounts, cards, money or payments. Stock prices are real, the euros used to trade them are not.</footer>
+        <footer className="app-foot">Lumo is a Larp Bank, a banking app for live-action roleplay. It is not a real bank: no real accounts, cards, money or payments. Stock prices are real, the euros used to trade them are not.</footer>
       </div>
       <nav className="bottom-nav" aria-label="Main">
-        {NAV.filter((n) => n.mobile !== false).map(({ to, label, icon: Icon, end }) => (
+        {nav.filter((n) => n.mobile !== false).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end}>
             <Icon size={18} />
             <span>{label}</span>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HandCoins } from 'lucide-react'
-import { UITKERING } from '../store/BankContext'
+import { useSite } from '../store/Site'
 import { money } from '../lib/format'
 
 function untilMidnight() {
@@ -23,13 +23,14 @@ export function useNextUitkering() {
 
 export function UitkeringCard() {
   const { label, progress } = useNextUitkering()
+  const { settings } = useSite()
   return (
     <div className="uitkering">
       <span className="icon-well" aria-hidden>
         <HandCoins size={18} />
       </span>
       <span className="uitkering-main">
-        <strong>Uitkering · {money(UITKERING)} a day</strong>
+        <strong>Uitkering · {money(settings.uitkering)} a day</strong>
         <small>Next payout in {label}</small>
         <span className="progress" role="progressbar" aria-label="Time until next Uitkering" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${progress * 100}%` }} />
