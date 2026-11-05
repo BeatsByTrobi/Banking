@@ -361,6 +361,9 @@ function Wheel({ rotation, spinning }: { rotation: number; spinning: boolean }) 
   )
 }
 
+/** Grid placement for the wide table (r, c) and the tall phone table (vr, vc). */
+const place2 = (r: string, c: string, vr: string, vc: string) => ({ '--r': r, '--c': c, '--vr': vr, '--vc': vc }) as CSSProperties
+
 function BetCell({ bet, bets, onPlace, className = '', children, style }: { bet: RouletteBet; bets: Partial<Record<RouletteBet, number>>; onPlace: (b: RouletteBet) => void; className?: string; children: ReactNode; style?: CSSProperties }) {
   const amount = bets[bet]
   return (
@@ -462,26 +465,26 @@ function Roulette() {
 
       <div className="table-scroll">
         <div className="roulette-board" role="group" aria-label="Roulette table">
-          <BetCell bet="n0" bets={bets} onPlace={place} className="zero green" style={{ gridRow: '1 / span 3', gridColumn: 1 }}>
+          <BetCell bet="n0" bets={bets} onPlace={place} className="zero green" style={place2('1 / span 3', '1', '1', '1 / span 3')}>
             0
           </BetCell>
           {rows.map((r, ri) =>
             Array.from({ length: 12 }, (_, c) => {
               const n = c * 3 + r
               return (
-                <BetCell key={n} bet={`n${n}`} bets={bets} onPlace={place} className={colorOf(n)} style={{ gridRow: ri + 1, gridColumn: c + 2 }}>
+                <BetCell key={n} bet={`n${n}`} bets={bets} onPlace={place} className={colorOf(n)} style={place2(String(ri + 1), String(c + 2), String(Math.ceil(n / 3) + 1), String(((n - 1) % 3) + 1))}>
                   {n}
                 </BetCell>
               )
             }),
           )}
           {(['dozen1', 'dozen2', 'dozen3'] as const).map((d, i) => (
-            <BetCell key={d} bet={d} bets={bets} onPlace={place} className="outside" style={{ gridRow: 4, gridColumn: `${2 + i * 4} / span 4` }}>
+            <BetCell key={d} bet={d} bets={bets} onPlace={place} className="outside" style={place2('4', `${2 + i * 4} / span 4`, `${2 + i * 4} / span 4`, '4')}>
               {OUTSIDE_LABELS[d]}
             </BetCell>
           ))}
           {(['low', 'even', 'red', 'black', 'odd', 'high'] as const).map((b, i) => (
-            <BetCell key={b} bet={b} bets={bets} onPlace={place} className={`outside ${b === 'red' || b === 'black' ? `swatch-${b}` : ''}`} style={{ gridRow: 5, gridColumn: `${2 + i * 2} / span 2` }}>
+            <BetCell key={b} bet={b} bets={bets} onPlace={place} className={`outside ${b === 'red' || b === 'black' ? `swatch-${b}` : ''}`} style={place2('5', `${2 + i * 2} / span 2`, String(14 + Math.floor(i / 3)), String((i % 3) + 1))}>
               {OUTSIDE_LABELS[b]}
             </BetCell>
           ))}
@@ -553,7 +556,7 @@ export default function CasinoPage() {
           <span className="stat-value">{money(balance)}</span>
         </div>
         <div className="stat-tile">
-          <small>Today at the tables</small>
+          <small>Today’s result</small>
           <span className={`stat-value ${todayNet > 0 ? 'pos' : todayNet < 0 ? 'neg' : ''}`}>{money(todayNet, 'EUR', { sign: true })}</span>
           <span className="muted small">
             {roundsToday} round{roundsToday === 1 ? '' : 's'} played

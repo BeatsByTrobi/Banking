@@ -62,7 +62,7 @@ export default function TransactionsPage() {
             <input value={q} onChange={(e) => set('q', e.target.value)} placeholder="Search merchant, person or note" aria-label="Search transactions" />
           </label>
           <select value={account} onChange={(e) => set('account', e.target.value)} aria-label="Account">
-            <option value="all">All accounts</option>
+            <option value="all">Accounts</option>
             {state.accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} ({a.currency})
@@ -70,7 +70,7 @@ export default function TransactionsPage() {
             ))}
           </select>
           <select value={category} onChange={(e) => set('category', e.target.value)} aria-label="Category">
-            <option value="all">All categories</option>
+            <option value="all">Categories</option>
             {categories.map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_LABEL[c]}

@@ -98,6 +98,23 @@ export function AdminLayout() {
         </div>
       </aside>
       <div className="main">
+        <header className="admin-topbar">
+          <Logo />
+          <Link to="/welcome" className="icon-btn" aria-label="View site" target="_blank">
+            <ExternalLink size={18} />
+          </Link>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Log out"
+            onClick={() => {
+              logout()
+              navigate('/admin/login')
+            }}
+          >
+            <LogOut size={18} />
+          </button>
+        </header>
         <nav className="admin-mobile-nav" aria-label="Admin">
           {ADMIN_NAV.map(({ to, label, end }) => (
             <NavLink key={to} to={to} end={end}>
