@@ -229,7 +229,7 @@ export function AppLayout() {
         {IS_DEMO && (
           <div className="announcement demo-ribbon" role="status">
             <span>
-              You’re in the Groat demo. Sample data, kept on this device only.{' '}
+              <strong>Demo</strong> · sample data on this device{' '}
               <a href={MAIN_URL} className="link-btn inline">
                 Open a real account
               </a>

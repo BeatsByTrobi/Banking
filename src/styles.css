@@ -873,6 +873,9 @@ input[type='range'] {
 /* ==========================================================================
    Home
    ========================================================================== */
+.home-grid > .col:first-child {
+  container-type: inline-size;
+}
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
@@ -4901,5 +4904,138 @@ input[type='range'] {
   }
   .quest-side {
     margin-left: 32px;
+  }
+}
+
+
+/* ==========================================================================
+   Layout polish: narrow containers and small screens
+   ========================================================================== */
+/* The balance panel decides from its own width: below ~680px the card moves
+   under the balance instead of squeezing it. */
+@container (max-width: 680px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-card {
+    max-width: 320px;
+  }
+}
+
+/* Landing preview: leave room under the rows for the card. */
+.preview {
+  padding-bottom: 168px;
+}
+
+/* Roulette table: wide on desktop, tall on phones (placements via CSS vars). */
+.cell {
+  grid-row: var(--r);
+  grid-column: var(--c);
+}
+
+/* Compact demo ribbon. */
+.demo-ribbon {
+  padding: 8px 16px;
+  font-size: 13px;
+}
+.demo-ribbon strong {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* Admin top bar only appears where the sidebar is hidden. */
+.admin-topbar {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .admin-topbar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 56px;
+    padding: 0 12px 0 16px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .admin-topbar .logo {
+    margin-right: auto;
+  }
+  .preview {
+    padding-bottom: 120px;
+  }
+}
+
+@media (max-width: 720px) {
+  .roulette-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 56px;
+    grid-auto-rows: 36px;
+    min-width: 0;
+  }
+  .cell {
+    grid-row: var(--vr);
+    grid-column: var(--vc);
+  }
+  .cell.outside {
+    font-size: 11px;
+  }
+  .table-scroll {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Six chips in one even row. */
+  .bet-picker {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .bet-chip {
+    min-width: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  /* Requests: text first, actions underneath. */
+  .request-list li {
+    flex-wrap: wrap;
+  }
+  .request-list li > span:not(.avatar) {
+    flex: 1 1 calc(100% - 52px);
+  }
+  .request-list li .row-actions {
+    width: 100%;
+    padding-left: 52px;
+  }
+  .request-list li .row-actions .btn {
+    flex: 1;
+  }
+  /* Paired fields stack so labels never push inputs out of line. */
+  .field-row,
+  .field-row.three {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  /* Filters: search on its own row, three equal selects below. */
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .filters .search {
+    grid-column: 1 / -1;
+  }
+  .filters select {
+    min-width: 0;
+    padding: 0 8px;
+  }
+  .demo-ribbon {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .page-head.row > .segmented {
+    width: 100%;
+  }
+  .page-head.row > .segmented button {
+    flex: 1;
   }
 }
