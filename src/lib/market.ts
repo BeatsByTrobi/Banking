@@ -45,9 +45,10 @@ async function get<T>(path: string): Promise<T> {
   } catch {
     throw new MarketError('Market data is unreachable')
   }
-  if (!res.ok) throw new MarketError(res.status === 404 ? 'Symbol not found' : 'Market data is unavailable right now')
+  // A static host (like GitHub Pages) answers with an HTML page: there is no price proxy there.
   const type = res.headers.get('content-type') ?? ''
-  if (!type.includes('json')) throw new MarketError('Live prices need the Groat server (npm run dev, npm run preview or npm start)')
+  if (!type.includes('json')) throw new MarketError('Live prices aren’t available on this copy of Groat. They need the Groat server')
+  if (!res.ok) throw new MarketError(res.status === 404 ? 'Symbol not found' : 'Market data is unavailable right now')
   return res.json() as Promise<T>
 }
 

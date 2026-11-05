@@ -39,6 +39,12 @@ npm start            # main site (and demo.* hostnames) on PORT, default 3000
 npm run start:demo   # demo only, no API, no database
 ```
 
+**GitHub Pages:** every push to `main` publishes the demo to GitHub Pages through
+`.github/workflows/pages.yml`. In the repository go to Settings › Pages and set
+**Source: GitHub Actions** once. Pages only serves static files, so live market
+prices don't work there, and the main site (accounts, admin, database) needs a Node
+host.
+
 **Hosting both:** point `groat.wtf` and `demo.groat.wtf` at one `npm start` process.
 Requests for `demo.*` get the demo build, and the bank API answers them with 404. Or
 run `npm run start:demo` as a separate service for the demo subdomain; that process
