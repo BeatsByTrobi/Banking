@@ -3,11 +3,11 @@
 *groat (n.): a medieval silver coin worth four pence.*
 
 Groat is a banking app for **live-action roleplay**. Every character gets an account
-and collects a daily **Uitkering**. They follow a **questline**, fish the river,
-shoot at the range, play blackjack, slots and roulette, and invest in **real stocks
-at live prices**, all with in-game money. The organisers run the bank from an
-**admin dashboard (CMS)**: they manage players, answer **support tickets**, publish
-news, and send notifications and newsletters.
+and collects a daily **Uitkering**. They pay each other, save in vaults and play
+blackjack, slots and roulette, all with in-game money. The organisers run the bank
+from an **admin dashboard (CMS)**: they manage players, **book transactions from
+well-known brands** straight onto a character's account, answer **support tickets**,
+publish news, and send notifications and newsletters.
 
 > ⚠️ Groat money only exists in the game. It can't be bought, deposited or cashed
 > out, and Groat is not a real bank. Never enter real banking details or a real PIN.
@@ -41,9 +41,8 @@ npm run start:demo   # demo only, no API, no database
 
 **GitHub Pages:** every push to `main` publishes the demo to GitHub Pages through
 `.github/workflows/pages.yml`. In the repository go to Settings › Pages and set
-**Source: GitHub Actions** once. Pages only serves static files, so live market
-prices don't work there, and the main site (accounts, admin, database) needs a Node
-host.
+**Source: GitHub Actions** once. Pages only serves static files, so the main site
+(accounts, admin, database) needs a Node host.
 
 **Hosting both:** point `groat.wtf` and `demo.groat.wtf` at one `npm start` process.
 Requests for `demo.*` get the demo build, and the bank API answers them with 404. Or
@@ -83,25 +82,14 @@ server queries it with prepared statements only and writes in WAL mode.
   account and a card.
 - **Uitkering.** €100 a day by default (admin setting). Missed days are back-paid,
   up to 7.
-- **Questline: *The Seal of Varnholm*.** Seven chapters of story and 18 quests that
-  take a character from opening an account, to the river, the range, the casino,
-  the trading floor and the vault. Each quest reads its progress from real account
-  activity, pays a reward, and every chapter ends with a bonus and the next part of
-  the story.
-- **Fishing.**
-  - How it plays: cast, strike when it bites, then reel without snapping the line.
-    Eight species, from roach (€3) to the golden groatfish (€250).
-  - Limit: 25 casts a day.
-- **Shooting range.**
-  - How it plays: 30-second rounds where the targets get smaller and faster. A
-    bullseye scores 3 points.
-  - Pay: €1 a point plus bonuses, up to €60 a round.
-  - Limit: 8 rounds a day.
 - **Casino.**
   - Blackjack pays 3:2 and the dealer stands on 17.
   - Slots return about 96%.
   - Roulette is European.
-- **Markets.** Real stocks and ETFs, a live index graph, and live EUR exchange rates.
+- **Transactions from the bank.** Admins book purchases, subscriptions, salaries and
+  refunds from brands like Apple, Netflix, Spotify, Albert Heijn or KLM (about 90 to
+  pick from, or any custom name) onto one player, a few, or everyone. They show up
+  with the brand's logo and change the balance.
 - **Analytics.** Circle diagrams for where money went, where it came from, in versus
   out, and the monthly budget.
 - **Support.** Players open tickets by topic and chat with the bank. Admins answer
@@ -111,27 +99,42 @@ server queries it with prepared statements only and writes in WAL mode.
 
 | Section | What admins can do |
 | --- | --- |
-| Overview | Players, activity, money in circulation, casino result, open tickets, live market graph, audit log |
-| Players | Balances, holdings, transactions. Pay or charge, message, suspend, reset passcode, delete |
+| Overview | Players, activity, money in circulation, casino result, open tickets, audit log |
+| Players | Balances, transactions. Pay or charge, message, suspend, reset passcode, delete |
+| Transactions | Book a transaction for one, some or all players: brand or custom merchant, incoming or outgoing, amount, category, description, date (backdating allowed), status (completed, pending, declined), paid by card, notify. See what was booked, and cancel one the player's app hasn't picked up yet |
 | Support | Ticket inbox with an unread badge. Reply, reply and close, reopen |
 | News | Drafts, publish, pin, notify everyone on publish |
 | Notifications | To all players or specific players, with read counts |
 | Newsletters | Letters to all players, with a live preview |
 | Landing page | Headline, introduction, buttons, features, FAQ |
-| Settings | Uitkering, starting balance, casino / markets / minigames / sign-ups switches, demo link, announcement banner, admin password |
+| Settings | Uitkering, starting balance, casino and sign-ups switches, demo link, announcement banner, admin password |
+
+### How admin transactions reach a player
+
+Each player's bank lives in their own app state, so admins don't edit it directly.
+**Admin › Transactions** queues one entry per player (the `grants` table) with the
+amount and how it should look on the statement. The player's app picks it up on its
+next sync (every 20 seconds while open, and on load), adds it to the history in date
+order and changes the balance. Declined transactions are booked in the history without
+moving money. Delivered entries are kept, so the admin page shows what was booked.
+
+Brand logos are the CC0 glyphs from [simple-icons](https://simpleicons.org); brands
+it doesn't carry get a monogram in their brand colour. Add or change brands in
+`src/lib/brands.ts`. The names and logos are trademarks of their owners and appear
+only as in-game merchants.
 
 ## Project layout
 
 ```
-server/      SQLite database + security (db.mjs), API (api.mjs), market proxy,
+server/      SQLite database + security (db.mjs), API (api.mjs), dev-server plugin,
              production server, admin password CLI
 src/
-  admin/       admin dashboard: overview, players, support, CMS, settings
+  admin/       admin dashboard: overview, players, transactions, support, CMS, settings
   auth/        sign-in, route guard, lock screen
-  store/       site settings, per-player bank, server sync, live market feed
-  lib/         API client, quests, casino rules, market data, formatting
-  components/  layout, charts (donut, ring), live market graph, card, UI
-  pages/       Landing, Home, Quests, Games, Casino, Markets, Support, Analytics, …
+  store/       site settings, per-player bank, server sync
+  lib/         API client, brands, casino rules, formatting
+  components/  layout, charts (donut, ring), card, UI
+  pages/       Landing, Home, Payments, Cards, Casino, Support, Analytics, …
   edition.ts   main vs demo build switch
 ```
 
@@ -142,6 +145,6 @@ runtime dependencies. The design follows the
 
 ## Disclaimer
 
-For entertainment and roleplay only. It is not a financial product, gambling service
-or investment advice. No real money is involved at any point. Market data comes from
-Yahoo Finance, may be delayed, and is used for a non-commercial game.
+For entertainment and roleplay only. It is not a financial product or gambling
+service. No real money is involved at any point. Brand names and logos belong to their
+owners; no real company is involved in any in-game transaction.

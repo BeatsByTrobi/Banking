@@ -7,8 +7,6 @@ export const FALLBACK_SETTINGS: SiteSettings = {
   uitkering: 100,
   startingBalance: 1000,
   casinoEnabled: true,
-  marketsEnabled: true,
-  gamesEnabled: true,
   signupsOpen: true,
   demoUrl: '',
   announcement: { active: false, text: '' },

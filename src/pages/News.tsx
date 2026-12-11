@@ -111,18 +111,14 @@ export default function NewsPage() {
   )
 }
 
-export function NewsArticle({ back = '/news', onRead }: { back?: string; onRead?: () => void }) {
+export function NewsArticle({ back = '/news' }: { back?: string }) {
   const { id } = useParams()
   const [item, setItem] = useState<NewsItem | null>(null)
   const [error, setError] = useState<string>()
   useEffect(() => {
     api<NewsItem>('GET', `/public/news/${encodeURIComponent(id ?? '')}`)
-      .then((n) => {
-        setItem(n)
-        onRead?.()
-      })
+      .then(setItem)
       .catch((e) => setError(e.message))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
   return (
     <div className="page narrow">

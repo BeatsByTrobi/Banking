@@ -40,8 +40,8 @@ export default function Login() {
         <div className="login-hero-copy">
           <h1>The bank for your larp</h1>
           <p>
-            Every character starts with {money(settings.startingBalance).replace('.00', '')} and collects a {money(settings.uitkering).replace('.00', '')} Uitkering every day. Play the casino, trade real
-            stocks at live prices, and follow news from the bank. The money only exists in the game.
+            Every character starts with {money(settings.startingBalance).replace('.00', '')} and collects a {money(settings.uitkering).replace('.00', '')} Uitkering every day. Play the casino, pay other
+            characters, and follow news from the bank. The money only exists in the game.
           </p>
         </div>
         <div className="login-card" aria-hidden>

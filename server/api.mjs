@@ -2,7 +2,8 @@
 //
 // Players sign in with email + 4-digit passcode, admins with email + password.
 // Each player's bank state is written by their own client; admins never edit it
-// directly but queue "grants" (balance adjustments) that the client applies.
+// directly but queue "grants" (balance adjustments and admin-made transactions)
+// that the client books on its next sync.
 // All SQL goes through prepared statements.
 
 import { randomBytes } from 'node:crypto'
@@ -125,14 +126,12 @@ const parseBank = (row) => (row ? JSON.parse(row.state) : null)
 function bankSummary(userId) {
   const row = q.bank.get(userId)
   const s = parseBank(row)
-  if (!s) return { balance: null, accounts: [], holdings: [], transactions: [], casinoNet: 0, quests: 0, updatedAt: null }
+  if (!s) return { balance: null, accounts: [], transactions: [], casinoNet: 0, updatedAt: null }
   return {
     balance: s.accounts?.find((a) => a.id === 'acc-eur')?.balance ?? 0,
     accounts: (s.accounts ?? []).map((a) => ({ name: a.name, currency: a.currency, balance: a.balance })),
-    holdings: (s.holdings ?? []).map((h) => ({ symbol: h.symbol, name: h.name, quantity: h.quantity, costEur: h.costEur })),
     transactions: (s.transactions ?? []).slice(0, 25),
     casinoNet: (s.transactions ?? []).filter((t) => t.category === 'casino').reduce((a, t) => a + t.amount, 0),
-    quests: (s.quests?.claimed ?? []).length,
     updatedAt: row.saved_at,
   }
 }
@@ -168,7 +167,7 @@ const adminNews = (n) => ({ ...publicNews(n, true), createdAt: n.created_at, upd
 
 /* -------------------------------------------------------------- tickets */
 
-const CATEGORIES = ['account', 'payments', 'casino', 'markets', 'quests', 'other']
+const CATEGORIES = ['account', 'payments', 'casino', 'other']
 const qt = {
   insert: db.prepare('INSERT INTO tickets (id, user_id, subject, category, status, created_at, updated_at, unread_admin, unread_player) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
   message: db.prepare('INSERT INTO ticket_messages (id, ticket_id, author_id, author_role, body, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
@@ -196,6 +195,29 @@ function ticketView(t, withMessages = false) {
     ...(withMessages ? { messages: qt.messages.all(t.id).map((m) => ({ id: m.id, role: m.author_role, body: m.body, createdAt: m.created_at })) } : {}),
   }
 }
+
+/* --------------------------------------------------------------- grants */
+
+const qg = {
+  insert: db.prepare('INSERT INTO grants (id, user_id, amount, reason, created_at, meta, by_id) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+  pendingFor: db.prepare('SELECT * FROM grants WHERE user_id = ? AND acked_at IS NULL ORDER BY created_at ASC'),
+  pendingCount: db.prepare('SELECT COUNT(*) AS c FROM grants WHERE user_id = ? AND acked_at IS NULL'),
+  ack: db.prepare('UPDATE grants SET acked_at = ? WHERE id = ? AND user_id = ? AND acked_at IS NULL'),
+}
+
+function grantView(g) {
+  let meta = null
+  try {
+    meta = g.meta ? JSON.parse(g.meta) : null
+  } catch {
+    /* ignore a damaged row; it still pays out as a plain adjustment */
+  }
+  return { id: g.id, amount: g.amount, reason: g.reason, createdAt: g.created_at, tx: meta }
+}
+
+/** Categories an admin can book a transaction under (see src/data/types.ts). */
+const TX_CATEGORIES = ['groceries', 'restaurants', 'transport', 'shopping', 'entertainment', 'bills', 'travel', 'housing', 'transfers', 'income', 'topup', 'savings', 'casino']
+const TX_STATUS = ['completed', 'pending', 'declined']
 
 /* ------------------------------------------------------------------- routes */
 
@@ -285,7 +307,7 @@ route('GET', '/sync', ({ req }) => {
   const { user } = authed(req, 'player')
   return {
     notifications: notificationsFor(user),
-    grants: db.prepare('SELECT id, amount, reason, created_at AS createdAt FROM grants WHERE user_id = ?').all(user.id),
+    grants: qg.pendingFor.all(user.id).map(grantView),
     unreadTickets: db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE user_id = ? AND unread_player = 1').get(user.id).c,
     settings: settings(),
   }
@@ -293,9 +315,9 @@ route('GET', '/sync', ({ req }) => {
 
 route('POST', '/grants/ack', ({ req, body }) => {
   const { user } = authed(req, 'player')
-  const del = db.prepare('DELETE FROM grants WHERE id = ? AND user_id = ?')
+  const at = now()
   tx(() => {
-    for (const id of Array.isArray(body.ids) ? body.ids : []) del.run(String(id), user.id)
+    for (const id of Array.isArray(body.ids) ? body.ids : []) qg.ack.run(at, String(id), user.id)
   })
   return { ok: true }
 })
@@ -412,8 +434,7 @@ route('GET', '/admin/users', ({ req, url }) => {
   const rows = validEmail(term)
     ? db.prepare("SELECT * FROM users WHERE role = 'player' AND email_hash = ?").all(emailHash(term))
     : db.prepare("SELECT * FROM users WHERE role = 'player' AND (? = '' OR lower(first_name || ' ' || last_name) LIKE ? OR email_hint LIKE ?) ORDER BY created_at DESC").all(term, `%${term}%`, `%${term}%`)
-  const pending = db.prepare('SELECT COUNT(*) AS c FROM grants WHERE user_id = ?')
-  return rows.map((u) => ({ ...publicUser(u), balance: balanceOf(u.id), pendingGrants: pending.get(u.id).c }))
+  return rows.map((u) => ({ ...publicUser(u), balance: balanceOf(u.id), pendingGrants: qg.pendingCount.get(u.id).c }))
 })
 
 route('GET', '/admin/users/:id', ({ req, params }) => {
@@ -422,7 +443,7 @@ route('GET', '/admin/users/:id', ({ req, params }) => {
   return {
     user: publicUser(u),
     bank: bankSummary(u.id),
-    grants: db.prepare('SELECT id, amount, reason, created_at AS createdAt FROM grants WHERE user_id = ?').all(u.id),
+    grants: qg.pendingFor.all(u.id).map(grantView),
     tickets: qt.forUser.all(u.id).map((t) => ticketView(t)),
   }
 })
@@ -434,10 +455,92 @@ route('POST', '/admin/users/:id/grant', ({ req, params, body }) => {
   if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 1_000_000) fail(400, 'Enter an amount between -1,000,000 and 1,000,000')
   const reason = str(body.reason, 120) || (amount > 0 ? 'Payment from Groat' : 'Charge by Groat')
   const g = { id: newId('g'), userId: u.id, amount, reason, createdAt: now() }
-  db.prepare('INSERT INTO grants (id, user_id, amount, reason, created_at) VALUES (?, ?, ?, ?, ?)').run(g.id, u.id, amount, reason, g.createdAt)
+  qg.insert.run(g.id, u.id, amount, reason, g.createdAt, null, a.id)
   if (body.notify !== false) notify({ title: amount > 0 ? 'Money received' : 'Balance adjusted', body: `${reason}: ${amount > 0 ? '+' : '−'}€${Math.abs(amount).toFixed(2)}`, audience: [u.id], by: a.id })
   audit(a.id, 'grant', `${u.first_name} ${u.last_name} ${amount > 0 ? '+' : ''}${amount} (${reason})`)
   return g
+})
+
+/*
+ * Admin-made transactions: a purchase at Apple, a salary from Netflix, a refund…
+ * Each one is queued as a grant per player and booked by the player's app on its
+ * next sync, so the balance and the statement change together.
+ */
+route('POST', '/admin/transactions', ({ req, body }) => {
+  const a = admin(req)
+  const direction = body.direction === 'in' ? 'in' : body.direction === 'out' ? 'out' : fail(400, 'Choose incoming or outgoing')
+  const value = Math.round(Math.abs(Number(body.amount)) * 100) / 100
+  if (!Number.isFinite(value) || value <= 0 || value > 1_000_000) fail(400, 'Enter an amount between 0.01 and 1,000,000')
+  const amount = direction === 'in' ? value : -value
+  const title = str(body.title, 80) || fail(400, 'Enter who the transaction is with')
+  const brand = /^[a-z0-9]{1,30}$/.test(String(body.brand ?? '')) ? String(body.brand) : undefined
+  const category = TX_CATEGORIES.includes(body.category) ? body.category : undefined
+  const status = TX_STATUS.includes(body.status) ? body.status : 'completed'
+  let date
+  if (body.date) {
+    const ms = Date.parse(String(body.date))
+    if (!Number.isFinite(ms) || ms < Date.parse('2000-01-01')) fail(400, 'Enter a valid date')
+    if (ms > Date.now() + 5 * 60_000) fail(400, 'The date can’t be in the future')
+    date = new Date(ms).toISOString()
+  }
+  const meta = { title, subtitle: str(body.subtitle, 80) || undefined, brand, category, status, date, card: direction === 'out' && !!body.card, note: str(body.note, 200) || undefined }
+
+  const ids = body.userIds === 'all'
+    ? db.prepare("SELECT id FROM users WHERE role = 'player' AND status = 'active'").all().map((r) => r.id)
+    : [...new Set((Array.isArray(body.userIds) ? body.userIds : []).map(String))]
+  if (!ids.length) fail(400, 'Choose at least one player')
+  if (ids.length > 5000) fail(400, 'Too many players at once')
+  const players = ids.map(findPlayer)
+
+  const createdAt = now()
+  const reason = meta.subtitle ? `${title} · ${meta.subtitle}` : title
+  const sign = amount > 0 ? '+' : '−'
+  const created = []
+  tx(() => {
+    for (const u of players) {
+      const id = newId('g')
+      qg.insert.run(id, u.id, amount, reason, createdAt, JSON.stringify(meta), a.id)
+      created.push(id)
+    }
+  })
+  if (body.notify !== false && status !== 'declined') {
+    notify({
+      title: amount > 0 ? `${title} sent you money` : `Payment to ${title}`,
+      body: `${sign}€${value.toFixed(2)}${meta.subtitle ? ` · ${meta.subtitle}` : ''}${status === 'pending' ? ' (pending)' : ''}`,
+      audience: players.map((u) => u.id),
+      by: a.id,
+    })
+  }
+  audit(a.id, 'transaction', `${players.length === 1 ? `${players[0].first_name} ${players[0].last_name}` : `${players.length} players`}: ${title} ${sign}${value}${status !== 'completed' ? ` (${status})` : ''}`)
+  return { ok: true, count: created.length, ids: created }
+})
+
+route('GET', '/admin/transactions', ({ req, url }) => {
+  admin(req)
+  const user = url.searchParams.get('user')
+  const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 100))
+  const rows = db
+    .prepare(`
+      SELECT g.*, u.first_name, u.last_name, b.email_hint AS by_hint
+      FROM grants g JOIN users u ON u.id = g.user_id LEFT JOIN users b ON b.id = g.by_id
+      WHERE (? IS NULL OR g.user_id = ?)
+      ORDER BY g.created_at DESC, g.rowid DESC LIMIT ?`)
+    .all(user, user, limit)
+  return rows.map((g) => ({
+    ...grantView(g),
+    deliveredAt: g.acked_at,
+    player: { id: g.user_id, name: `${g.first_name} ${g.last_name}` },
+    by: g.by_hint ?? null,
+  }))
+})
+
+route('DELETE', '/admin/transactions/:id', ({ req, params }) => {
+  const a = admin(req)
+  const g = db.prepare('SELECT g.*, u.first_name, u.last_name FROM grants g JOIN users u ON u.id = g.user_id WHERE g.id = ?').get(params.id) ?? fail(404, 'Transaction not found')
+  if (g.acked_at) fail(409, 'The player’s app already booked this one. Create an opposite transaction to undo it.')
+  db.prepare('DELETE FROM grants WHERE id = ? AND acked_at IS NULL').run(g.id)
+  audit(a.id, 'transaction-cancel', `${g.first_name} ${g.last_name}: ${g.reason} ${g.amount}`)
+  return { ok: true }
 })
 
 route('POST', '/admin/users/:id/status', ({ req, params, body }) => {
@@ -629,8 +732,6 @@ route('PUT', '/admin/settings', ({ req, body }) => {
     uitkering: num(body.uitkering, 0, 100000, cur.uitkering),
     startingBalance: num(body.startingBalance, 0, 1_000_000, cur.startingBalance),
     casinoEnabled: !!body.casinoEnabled,
-    marketsEnabled: !!body.marketsEnabled,
-    gamesEnabled: !!body.gamesEnabled,
     signupsOpen: !!body.signupsOpen,
     demoUrl: /^https?:\/\//.test(demoUrl) ? demoUrl : '',
     announcement: { active: !!body.announcement?.active, text: str(body.announcement?.text, 240) },

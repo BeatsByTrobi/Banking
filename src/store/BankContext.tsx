@@ -2,7 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { STATE_VERSION } from '../data/seed'
 import { useToast } from '../components/Toast'
 import { useSite } from './Site'
-import type { BankState, CardDesign, CardSettings, CasinoGame, Currency, Holding, IconKey, MiniGame, PlayerStats, Transaction } from '../data/types'
+import type { BankState, CardDesign, CardSettings, CasinoGame, Category, Currency, IconKey, Transaction } from '../data/types'
+import type { Grant } from '../lib/api'
+import { ICONS } from '../components/icons'
+import { brandById, CATEGORY_ICON } from '../lib/brands'
 import { convert, daysBetween, localDate, money, uid } from '../lib/format'
 
 const MAX_BACKPAY_DAYS = 7
@@ -10,21 +13,6 @@ const GAME_LABEL: Record<CasinoGame, string> = { blackjack: 'Blackjack', slots: 
 const GAME_ICON: Record<CasinoGame, IconKey> = { blackjack: 'spade', slots: 'cherry', roulette: 'roulette' }
 
 export const storageKey = (userId: string) => `lumo-bank:${userId}`
-
-export const EMPTY_STATS: PlayerStats = { fish: 0, rareFish: 0, bestFish: 0, rangeRuns: 0, bestRange: 0, bjWins: 0, slotWins: 0, rouletteSpins: 0, payments: 0, stocksBought: 0, stocksSold: 0, newsRead: 0 }
-/** Daily plays per minigame. Quests pay more than grinding, by design. */
-export const DAILY_PLAYS: Record<MiniGame, number> = { fishing: 25, range: 8 }
-
-function bump(s: BankState, changes: Partial<Record<keyof PlayerStats, number | ((v: number) => number)>>): BankState {
-  const stats = { ...EMPTY_STATS, ...s.stats }
-  for (const [k, v] of Object.entries(changes) as [keyof PlayerStats, number | ((v: number) => number)][]) stats[k] = typeof v === 'function' ? v(stats[k]) : stats[k] + v
-  return { ...s, stats }
-}
-
-export function playsLeft(s: BankState, game: MiniGame) {
-  const used = s.plays?.date === localDate() ? s.plays[game] : 0
-  return Math.max(0, DAILY_PLAYS[game] - used)
-}
 
 /** Load a browser-only state (the demo sandbox). */
 export function loadLocal(userId: string, fresh: () => BankState): BankState {
@@ -132,12 +120,30 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
         return paid
       },
 
-      /** Apply a balance adjustment sent by the bank's admins. */
-      applyGrant(g: { id: string; amount: number; reason: string }) {
+      /**
+       * Apply a balance adjustment or transaction created by the bank's admins.
+       * Declined transactions are booked in the history but don't move money.
+       */
+      applyGrant(g: Grant) {
         run((s) => {
           if (s.appliedGrants?.includes(g.id)) return s
-          const next = { ...adjust(s, 'acc-eur', g.amount), appliedGrants: [...(s.appliedGrants ?? []), g.id].slice(-200) }
-          return addTx(next, { accountId: 'acc-eur', title: 'Larp Bank', subtitle: g.reason, amount: g.amount, currency: 'EUR', category: g.amount > 0 ? 'income' : 'transfers', icon: 'benefit' })
+          const m = g.tx
+          const status = m?.status ?? 'completed'
+          let next: BankState = { ...s, appliedGrants: [...(s.appliedGrants ?? []), g.id].slice(-500) }
+          if (status !== 'declined') next = adjust(next, 'acc-eur', g.amount)
+          if (!m) return addTx(next, { accountId: 'acc-eur', title: 'Larp Bank', subtitle: g.reason, amount: g.amount, currency: 'EUR', category: g.amount > 0 ? 'income' : 'transfers', icon: 'benefit' })
+          const brand = brandById(m.brand)
+          const category: Category = m.category ?? brand?.category ?? (g.amount > 0 ? 'income' : 'shopping')
+          const icon: IconKey = m.icon && m.icon in ICONS ? m.icon : brand?.icon ?? CATEGORY_ICON[category] ?? 'wallet'
+          const card = m.card ? (s.cards.find((c) => c.accountId === 'acc-eur' && !c.frozen) ?? s.cards[0]) : undefined
+          const t: Transaction = {
+            id: uid('t'), accountId: 'acc-eur', title: m.title || brand?.name || g.reason, subtitle: m.subtitle || undefined, amount: g.amount, currency: 'EUR',
+            date: m.date ?? now(), category, icon, status, cardId: card?.id, note: m.note || undefined, brand: brand?.id,
+          }
+          // Keep the history newest-first, also for backdated transactions.
+          const at = next.transactions.findIndex((x) => x.date <= t.date)
+          const transactions = at === -1 ? [...next.transactions, t] : [...next.transactions.slice(0, at), t, ...next.transactions.slice(at)]
+          return { ...next, transactions }
         })
       },
 
@@ -157,59 +163,8 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
           const net = Math.round((payout - staked) * 100) / 100
           let next: BankState = { ...adjust(s, 'acc-eur', payout), activeBet: undefined }
           next = addTx(next, { accountId: 'acc-eur', title: GAME_LABEL[game], subtitle: detail, amount: net, currency: 'EUR', category: 'casino', icon: GAME_ICON[game] })
-          if (game === 'roulette') next = bump(next, { rouletteSpins: 1 })
-          if (game === 'blackjack' && payout > staked) next = bump(next, { bjWins: 1 })
-          if (game === 'slots' && payout > 0) next = bump(next, { slotWins: 1 })
           return next
         })
-      },
-
-      /** Use one of today's plays for a minigame. Throws when none are left. */
-      startPlay(game: MiniGame) {
-        run((s) => {
-          if (playsLeft(s, game) <= 0) throw new DemoError(game === 'fishing' ? 'The fish are done biting for today. Come back tomorrow.' : 'The range is closed for you today. Come back tomorrow.')
-          const today = localDate()
-          const plays = s.plays?.date === today ? s.plays : { date: today, fishing: 0, range: 0 }
-          return { ...s, plays: { ...plays, [game]: plays[game] + 1 } }
-        })
-      },
-
-      /** Book a fishing catch: pays its value and updates the questline counters. */
-      landFish(fish: { name: string; value: number; rare: boolean; weight: number }) {
-        run((s) => {
-          let next = adjust(s, 'acc-eur', fish.value)
-          next = addTx(next, { accountId: 'acc-eur', title: 'Fish market', subtitle: `${fish.name} · ${fish.weight.toFixed(1)} kg`, amount: fish.value, currency: 'EUR', category: 'games', icon: 'fish' })
-          return bump(next, { fish: 1, rareFish: fish.rare ? 1 : 0, bestFish: (v) => Math.max(v, fish.value) })
-        })
-      },
-
-      /** Book a shooting-range round. */
-      finishRange(score: number, payout: number) {
-        run((s) => {
-          let next = bump(s, { rangeRuns: 1, bestRange: (v) => Math.max(v, score) })
-          if (payout > 0) {
-            next = adjust(next, 'acc-eur', payout)
-            next = addTx(next, { accountId: 'acc-eur', title: 'Shooting range', subtitle: `${score} points`, amount: payout, currency: 'EUR', category: 'games', icon: 'crosshair' })
-          }
-          return next
-        })
-      },
-
-      /** Collect a quest or chapter reward once. */
-      claimQuest(id: string, title: string, reward: number) {
-        run((s) => {
-          if (s.quests?.claimed.includes(id)) return s
-          let next: BankState = { ...s, quests: { claimed: [...(s.quests?.claimed ?? []), id] } }
-          if (reward > 0) {
-            next = adjust(next, 'acc-eur', reward)
-            next = addTx(next, { accountId: 'acc-eur', title: 'Quest reward', subtitle: title, amount: reward, currency: 'EUR', category: 'quests', icon: 'scroll' })
-          }
-          return next
-        })
-      },
-
-      readNews() {
-        run((s) => bump(s, { newsRead: 1 }))
       },
 
       exchange(fromId: string, toId: string, amount: number) {
@@ -233,7 +188,6 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
           if (!c) throw new DemoError('Contact not found')
           let next = adjust(s, accountId, -amount)
           next = addTx(next, { accountId, title: c.name, subtitle: 'Sent', amount: -amount, currency: a.currency, category: 'transfers', icon: 'user', note })
-          next = bump(next, { payments: 1 })
           return withNotification(next, 'Payment sent', `You sent ${money(amount, a.currency)} to ${c.name}`)
         })
       },
@@ -320,42 +274,6 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
 
       deleteCard(cardId: string) {
         run((s) => ({ ...s, cards: s.cards.filter((c) => c.id !== cardId) }))
-      },
-
-      /**
-       * Buy (positive eurAmount) or sell (negative) a real security at a live price.
-       * `price` is in the quote currency; `eurPerUnit` converts one unit of that price to euros.
-       */
-      trade(order: { symbol: string; name: string; currency: string; price: number; eurPerUnit: number; eurAmount: number }) {
-        const { symbol, name, currency, price, eurPerUnit, eurAmount } = order
-        run((s) => {
-          if (!(price > 0) || !(eurPerUnit > 0)) throw new DemoError('No live price available, try again in a moment')
-          if (eurAmount === 0 || !Number.isFinite(eurAmount)) throw new DemoError('Enter an amount greater than zero')
-          const qty = eurAmount / (price * eurPerUnit)
-          const existing = s.holdings.find((h) => h.symbol === symbol)
-          if (eurAmount > 0) requireFunds(s, 'acc-eur', eurAmount)
-          else if (!existing || -qty > existing.quantity + 1e-9) throw new DemoError(`You only hold ${existing ? existing.quantity.toFixed(4) : 0} ${symbol}`)
-          let holdings: Holding[]
-          if (eurAmount > 0) {
-            holdings = existing
-              ? s.holdings.map((h) => (h.symbol === symbol ? { ...h, quantity: h.quantity + qty, avgPrice: (h.avgPrice * h.quantity + price * qty) / (h.quantity + qty), costEur: h.costEur + eurAmount } : h))
-              : [...s.holdings, { symbol, name, currency, quantity: qty, avgPrice: price, costEur: eurAmount }]
-          } else {
-            const left = existing!.quantity + qty
-            holdings = left < 1e-6 ? s.holdings.filter((h) => h.symbol !== symbol) : s.holdings.map((h) => (h.symbol === symbol ? { ...h, quantity: left, costEur: h.costEur * (left / h.quantity) } : h))
-          }
-          let next: BankState = { ...s, holdings }
-          next = adjust(next, 'acc-eur', -eurAmount)
-          next = addTx(next, {
-            accountId: 'acc-eur', title: `${eurAmount > 0 ? 'Bought' : 'Sold'} ${symbol}`, subtitle: `${Math.abs(qty).toFixed(4)} × ${price.toFixed(2)} ${currency}`,
-            amount: -eurAmount, currency: 'EUR', category: 'invest', icon: 'trend',
-          })
-          return bump(next, eurAmount > 0 ? { stocksBought: 1 } : { stocksSold: 1 })
-        })
-      },
-
-      toggleWatch(symbol: string) {
-        run((s) => ({ ...s, watchlist: s.watchlist.includes(symbol) ? s.watchlist.filter((x) => x !== symbol) : [...s.watchlist, symbol] }))
       },
 
       /** Move money between the EUR account and a vault (positive = into the vault). */

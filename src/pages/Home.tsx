@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, Dices, Info, LineChart, Send } from 'lucide-react'
+import { ArrowLeftRight, CreditCard, Dices, Info, Send } from 'lucide-react'
 import { useBank } from '../store/BankContext'
 import { useAuth } from '../auth/AuthContext'
 import { convert, money, SPEND_CATEGORIES } from '../lib/format'
@@ -10,8 +10,6 @@ import { TransactionList } from '../components/Transactions'
 import { DetailsModal, ExchangeModal, VaultModal } from '../components/Flows'
 import { UitkeringCard } from '../components/Uitkering'
 import { NewsSection } from './News'
-import { QuestCard } from './Quests'
-import { useMarket } from '../store/Market'
 import { BankCard } from '../components/BankCard'
 import { useToast } from '../components/Toast'
 import type { IconKey, Vault } from '../data/types'
@@ -23,7 +21,6 @@ export default function HomePage() {
   const toast = useToast()
   const [index, setIndex] = useState(0)
   const [modal, setModal] = useState<'exchange' | 'details' | 'vault-new' | null>(null)
-  const { portfolio } = useMarket()
   const [vault, setVault] = useState<Vault | null>(null)
   const account = state.accounts[index]
 
@@ -92,7 +89,7 @@ export default function HomePage() {
                 {state.accounts.length > 1 ? (
                   <QuickAction icon={<ArrowLeftRight size={18} />} label="Exchange" onClick={() => setModal('exchange')} />
                 ) : (
-                  <QuickAction icon={<LineChart size={18} />} label="Markets" onClick={() => navigate('/markets')} />
+                  <QuickAction icon={<CreditCard size={18} />} label="Cards" onClick={() => navigate('/cards')} />
                 )}
                 <QuickAction icon={<Send size={18} />} label="Send" onClick={() => navigate('/payments')} />
                 <QuickAction icon={<Info size={18} />} label="Details" onClick={() => setModal('details')} />
@@ -120,15 +117,13 @@ export default function HomePage() {
         </div>
 
         <div className="col side">
-          <QuestCard />
-
           <Section>
             <UitkeringCard />
           </Section>
 
           <Section title="Total wealth">
             <div className="wealth">
-              <Money amount={totalEur + state.vaults.reduce((s, v) => s + v.saved, 0) + portfolio.value} className="wealth-total" />
+              <Money amount={totalEur + state.vaults.reduce((s, v) => s + v.saved, 0)} className="wealth-total" />
               <ul className="wealth-list">
                 <li>
                   <span>Accounts</span>
@@ -137,10 +132,6 @@ export default function HomePage() {
                 <li>
                   <span>Vaults</span>
                   <Money amount={state.vaults.reduce((s, v) => s + v.saved, 0)} />
-                </li>
-                <li>
-                  <span>Investments</span>
-                  <Money amount={portfolio.value} />
                 </li>
               </ul>
               {state.accounts.length > 1 && (

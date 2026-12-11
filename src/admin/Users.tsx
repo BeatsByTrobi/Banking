@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Search, UserX, UserCheck, KeyRound, Trash2, Send } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Search, UserX, UserCheck, KeyRound, Trash2, Send, ArrowLeftRight } from 'lucide-react'
 import { api, type Grant, type ServerUser } from '../lib/api'
 import { CATEGORY_LABEL, money, relative } from '../lib/format'
 import type { Transaction } from '../data/types'
@@ -14,7 +14,6 @@ interface Detail {
   bank: {
     balance: number | null
     accounts: { name: string; currency: string; balance: number }[]
-    holdings: { symbol: string; name: string; quantity: number; costEur: number }[]
     transactions: Transaction[]
     casinoNet: number
     updatedAt: string | null
@@ -142,9 +141,9 @@ function PlayerDrawer({ id, onClose, onChange }: { id: string; onClose: () => vo
               <span className={`stat-value ${data.bank.casinoNet < 0 ? 'neg' : data.bank.casinoNet > 0 ? 'pos' : ''}`}>{money(data.bank.casinoNet, 'EUR', { sign: true })}</span>
             </div>
             <div className="stat-tile">
-              <small>Investments</small>
-              <span className="stat-value">{data.bank.holdings.length}</span>
-              <span className="muted small">{money(data.bank.holdings.reduce((s, h) => s + h.costEur, 0))} invested</span>
+              <small>Waiting for sync</small>
+              <span className="stat-value">{data.grants.length}</span>
+              <span className="muted small">{data.grants.length ? money(data.grants.reduce((s, g) => s + g.amount, 0), 'EUR', { sign: true }) : 'Nothing queued'}</span>
             </div>
           </div>
 
@@ -157,7 +156,12 @@ function PlayerDrawer({ id, onClose, onChange }: { id: string; onClose: () => vo
               setReason('')
             }}
           >
-            <h3>Pay or charge</h3>
+            <div className="admin-form-head">
+              <h3>Pay or charge</h3>
+              <Link to={`/admin/transactions?player=${u.id}`} className="btn small">
+                <ArrowLeftRight size={16} /> Book a brand transaction
+              </Link>
+            </div>
             <div className="field-row three">
               <label className="field">
                 <span>Amount (€)</span>
@@ -176,7 +180,7 @@ function PlayerDrawer({ id, onClose, onChange }: { id: string; onClose: () => vo
               <ul className="pending-list">
                 {data.grants.map((g) => (
                   <li key={g.id}>
-                    <span>{g.reason}</span>
+                    <span>{g.tx?.title ?? g.reason}{g.tx?.subtitle ? ` · ${g.tx.subtitle}` : ''}</span>
                     <span className="mono">{money(g.amount, 'EUR', { sign: true })}</span>
                     <small>waiting for sync</small>
                   </li>

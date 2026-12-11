@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, ExternalLink, LayoutDashboard, LayoutTemplate, LifeBuoy, LogOut, Mail, Newspaper, Settings, Users } from 'lucide-react'
+import { ArrowLeftRight, Bell, ExternalLink, LayoutDashboard, LayoutTemplate, LifeBuoy, LogOut, Mail, Newspaper, Settings, Users } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { api } from '../lib/api'
 import type { SiteSettings } from '../lib/api'
 import { money, relative } from '../lib/format'
 import { Logo } from '../components/Layout'
-import { LiveMarket } from '../components/LiveMarket'
 import { Avatar, Section, Toggle } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { useSite } from '../store/Site'
@@ -41,6 +40,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
 const ADMIN_NAV = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/admin/users', label: 'Players', icon: Users },
+  { to: '/admin/transactions', label: 'Transactions', icon: ArrowLeftRight },
   { to: '/admin/support', label: 'Support', icon: LifeBuoy },
   { to: '/admin/news', label: 'News', icon: Newspaper },
   { to: '/admin/notifications', label: 'Notifications', icon: Bell },
@@ -229,57 +229,52 @@ export function AdminOverview() {
       </div>
 
       <div className="analytics-grid">
-        <Section title="Live market">
-          <LiveMarket height={260} />
+        <Section
+          title="Newest players"
+          action={
+            <Link to="/admin/users" className="link-btn">
+              All players
+            </Link>
+          }
+        >
+          {data?.recentPlayers.length ? (
+            <ul className="admin-list">
+              {data.recentPlayers.map((p) => (
+                <li key={p.id}>
+                  <Link to={`/admin/users?open=${p.id}`}>
+                    <Avatar name={`${p.firstName} ${p.lastName}`} size={32} />
+                    <span>
+                      <strong>
+                        {p.firstName} {p.lastName}
+                      </strong>
+                      <small>joined {relative(p.createdAt)}</small>
+                    </span>
+                    <span className="mono">{p.balance === null ? '—' : money(p.balance)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">No players yet. Share the site so people can sign up.</p>
+          )}
         </Section>
-        <div className="col">
-          <Section
-            title="Newest players"
-            action={
-              <Link to="/admin/users" className="link-btn">
-                All players
-              </Link>
-            }
-          >
-            {data?.recentPlayers.length ? (
-              <ul className="admin-list">
-                {data.recentPlayers.map((p) => (
-                  <li key={p.id}>
-                    <Link to={`/admin/users?open=${p.id}`}>
-                      <Avatar name={`${p.firstName} ${p.lastName}`} size={32} />
-                      <span>
-                        <strong>
-                          {p.firstName} {p.lastName}
-                        </strong>
-                        <small>joined {relative(p.createdAt)}</small>
-                      </span>
-                      <span className="mono">{p.balance === null ? '—' : money(p.balance)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">No players yet. Share the site so people can sign up.</p>
-            )}
-          </Section>
-          <Section title="Recent admin activity">
-            {data?.audit.length ? (
-              <ul className="audit">
-                {data.audit.map((a, i) => (
-                  <li key={i}>
-                    <span className="mono">{a.action}</span>
-                    <span>{a.detail}</span>
-                    <small>
-                      {a.admin} · {relative(a.at)}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted">Nothing yet</p>
-            )}
-          </Section>
-        </div>
+        <Section title="Recent admin activity">
+          {data?.audit.length ? (
+            <ul className="audit">
+              {data.audit.map((a, i) => (
+                <li key={i}>
+                  <span className="mono">{a.action}</span>
+                  <span>{a.detail}</span>
+                  <small>
+                    {a.admin} · {relative(a.at)}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">Nothing yet</p>
+          )}
+        </Section>
       </div>
       <p className="muted small">
         Published articles: {data?.newsPublished ?? '—'} · Notifications sent: {data?.notificationsSent ?? '—'}
@@ -346,20 +341,6 @@ export function AdminSettings() {
           </div>
           <div className="setting-row">
             <span>
-              <strong>Markets</strong>
-              <small>Trading real stocks with Larp Bank money</small>
-            </span>
-            <Toggle checked={data.marketsEnabled} label="Markets open" onChange={(v) => set('marketsEnabled', v)} />
-          </div>
-          <div className="setting-row">
-            <span>
-              <strong>Minigames</strong>
-              <small>Fishing and the shooting range</small>
-            </span>
-            <Toggle checked={data.gamesEnabled} label="Games open" onChange={(v) => set('gamesEnabled', v)} />
-          </div>
-          <div className="setting-row">
-            <span>
               <strong>Sign-ups</strong>
               <small>Let new players open an account</small>
             </span>
@@ -383,7 +364,7 @@ export function AdminSettings() {
           </div>
           <label className="field">
             <span>Text</span>
-            <input value={data.announcement.text} maxLength={240} onChange={(e) => set('announcement', { ...data.announcement, text: e.target.value })} placeholder="The market crashes at midnight. Act accordingly." />
+            <input value={data.announcement.text} maxLength={240} onChange={(e) => set('announcement', { ...data.announcement, text: e.target.value })} placeholder="The vault opens at midnight. Act accordingly." />
           </label>
         </Section>
         <button className="btn primary" disabled={saving}>

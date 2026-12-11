@@ -10,7 +10,6 @@ import type {
   IconKey,
   Category,
   Contact,
-  Holding,
   ScheduledPayment,
   Transaction,
   Vault,
@@ -194,13 +193,6 @@ export function createSeedState(now = new Date()): BankState {
 
   tx.sort((a, b) => b.date.localeCompare(a.date))
 
-  // Demo positions in real listed companies; their value follows the live market.
-  const holdings: Holding[] = [
-    { symbol: 'AAPL', name: 'Apple Inc.', currency: 'USD', quantity: 6, avgPrice: 228.4, costEur: 1268.4 },
-    { symbol: 'NVDA', name: 'NVIDIA Corporation', currency: 'USD', quantity: 12, avgPrice: 131.2, costEur: 1456.9 },
-    { symbol: 'ASML.AS', name: 'ASML Holding N.V.', currency: 'EUR', quantity: 2, avgPrice: 812.5, costEur: 1625 },
-  ]
-
   const vaults: Vault[] = [
     { id: 'v-1', name: 'Lisbon getaway', icon: 'palm', saved: 1850, goal: 3000 },
     { id: 'v-2', name: 'Rainy-day fund', icon: 'umbrella', saved: 4200, goal: 6000 },
@@ -226,7 +218,6 @@ export function createSeedState(now = new Date()): BankState {
     transactions: tx,
     contacts: CONTACTS,
     cards,
-    holdings,
     vaults,
     scheduled,
     requests: [
@@ -234,12 +225,8 @@ export function createSeedState(now = new Date()): BankState {
     ],
     notifications,
     lastUitkering: localDate(now),
-    watchlist: DEFAULT_WATCHLIST,
   }
 }
-
-/** Symbols every new player sees on the Markets page. */
-export const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'ASML.AS', 'ADYEN.AS', 'INGA.AS']
 
 export const STARTING_BALANCE = 1000
 
@@ -267,12 +254,10 @@ export function createFreshState(now = new Date(), startingBalance = STARTING_BA
         settings: { online: true, contactless: true, atm: true, abroad: true },
       },
     ],
-    holdings: [],
     vaults: [],
     scheduled: [],
     requests: [],
     notifications: [{ id: 'n-welcome', title: 'Welcome to Groat', body: `Your Larp Bank account is open with €${startingBalance.toLocaleString('en-IE')}. A daily Uitkering lands in your account every day.`, date: created, read: false }],
     lastUitkering: localDate(now),
-    watchlist: DEFAULT_WATCHLIST,
   }
 }
