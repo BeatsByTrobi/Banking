@@ -12,8 +12,8 @@ const NEUTRAL = new Set(['exchange', 'invest', 'savings'])
 /** Where money came from, in fixed colour order (colour follows the source, never its rank). */
 const SOURCES = [
   { id: 'uitkering', label: 'Uitkering', color: 'var(--cat-1)' },
-  { id: 'quests', label: 'Quests', color: 'var(--cat-2)' },
-  { id: 'games', label: 'Fishing & range', color: 'var(--cat-3)' },
+  { id: 'income', label: 'Income', color: 'var(--cat-2)' },
+  { id: 'transfers', label: 'From other players', color: 'var(--cat-3)' },
   { id: 'casino', label: 'Casino wins', color: 'var(--cat-4)' },
   { id: 'other', label: 'Bank & other', color: 'var(--cat-5)' },
   { id: 'start', label: 'Starting balance', color: 'var(--cat-7)' },
@@ -63,7 +63,7 @@ export default function AnalyticsPage() {
       const v = convert(t.amount, t.currency, 'EUR')
       if (v > 0) {
         m.moneyIn += v
-        const src = t.title === 'Starting balance' ? 'start' : t.title === 'Uitkering' ? 'uitkering' : t.category === 'quests' ? 'quests' : t.category === 'games' ? 'games' : t.category === 'casino' ? 'casino' : 'other'
+        const src = t.title === 'Starting balance' ? 'start' : t.title === 'Uitkering' ? 'uitkering' : t.category === 'income' ? 'income' : t.category === 'transfers' ? 'transfers' : t.category === 'casino' ? 'casino' : 'other'
         m.sources.set(src, (m.sources.get(src) ?? 0) + v)
       } else m.moneyOut -= v
       if (v < 0 && SPEND_CATEGORIES.some((c) => c.id === t.category)) {

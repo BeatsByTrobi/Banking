@@ -1,5 +1,7 @@
 // Client for the Larp Bank API (server/api.mjs).
 
+import type { Category, IconKey } from '../data/types'
+
 const BASE: string = import.meta.env.VITE_API_BASE ?? './api'
 const TOKEN_KEY = 'larp-token'
 
@@ -56,8 +58,6 @@ export interface SiteSettings {
   uitkering: number
   startingBalance: number
   casinoEnabled: boolean
-  marketsEnabled: boolean
-  gamesEnabled: boolean
   signupsOpen: boolean
   demoUrl: string
   announcement: { active: boolean; text: string }
@@ -103,11 +103,28 @@ export interface ServerNotification {
   read: boolean
 }
 
+/** What an admin-created transaction looks like on the player's statement. */
+export interface GrantTx {
+  title: string
+  subtitle?: string
+  brand?: string
+  category?: Category
+  icon?: IconKey
+  /** ISO timestamp; defaults to when the player's app books it. */
+  date?: string
+  status?: 'completed' | 'pending' | 'declined'
+  /** Book it on the player's card. */
+  card?: boolean
+  note?: string
+}
+
+/** A balance change queued by an admin; the player's app books it on the next sync. */
 export interface Grant {
   id: string
   amount: number
   reason: string
   createdAt: string
+  tx?: GrantTx | null
 }
 
 export interface Newsletter {

@@ -32,11 +32,11 @@ export const CATEGORIES = [
   { value: 'account', label: 'My account' },
   { value: 'payments', label: 'Payments & Uitkering' },
   { value: 'casino', label: 'Casino' },
-  { value: 'markets', label: 'Markets' },
-  { value: 'quests', label: 'Quests & games' },
   { value: 'other', label: 'Something else' },
 ]
-export const categoryLabel = (v: string) => CATEGORIES.find((c) => c.value === v)?.label ?? v
+/** Older tickets can still carry categories of features that were removed. */
+const LEGACY_CATEGORIES: Record<string, string> = { markets: 'Markets', quests: 'Quests & games' }
+export const categoryLabel = (v: string) => CATEGORIES.find((c) => c.value === v)?.label ?? LEGACY_CATEGORIES[v] ?? v
 export const STATUS_LABEL = { open: 'Waiting for support', answered: 'Support replied', closed: 'Closed' } as const
 
 /** Chat-style thread used by both players and admins. */
@@ -275,7 +275,7 @@ export default function SupportPage() {
               ))}
             </ul>
           ) : (
-            <Empty icon={<LifeBuoy size={24} />} title="No questions yet" body="Stuck on a quest or missing money? Ask support." />
+            <Empty icon={<LifeBuoy size={24} />} title="No questions yet" body="Missing money or something not working? Ask support." />
           )}
         </Section>
       )}

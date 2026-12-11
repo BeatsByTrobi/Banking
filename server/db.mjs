@@ -176,6 +176,18 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ticket_messages_ticket ON ticket_messages(ticket_id, created_at);
 `)
 
+// Columns added after the first release. Grants used to be deleted once the
+// player's app booked them; now they're kept (acked_at) so admins can see what
+// was delivered, and can carry a full transaction (meta, JSON).
+for (const [table, column, type] of [
+  ['grants', 'meta', 'TEXT'],
+  ['grants', 'acked_at', 'TEXT'],
+  ['grants', 'by_id', 'TEXT'],
+]) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_grants_created ON grants(created_at)')
+
 /** Run several statements atomically. */
 export function tx(fn) {
   db.exec('BEGIN')
@@ -195,8 +207,6 @@ export const DEFAULT_SETTINGS = {
   uitkering: 100,
   startingBalance: 1000,
   casinoEnabled: true,
-  marketsEnabled: true,
-  gamesEnabled: true,
   signupsOpen: true,
   demoUrl: '',
   announcement: { active: false, text: '' },
@@ -205,14 +215,13 @@ export const DEFAULT_SETTINGS = {
 export const DEFAULT_LANDING = {
   heroTitle: 'The bank for your larp',
   heroSubtitle:
-    'Groat is a Larp Bank: a working banking app for live-action roleplay. Give every character an account, pay a daily Uitkering, send them on quests, run a casino and trade real stocks, all with in-game money.',
+    'Groat is a Larp Bank: a working banking app for live-action roleplay. Give every character an account, pay a daily Uitkering, run a casino and book the story’s payments, all with in-game money.',
   ctaPrimary: 'Open an account',
   ctaSecondary: 'Try the demo',
   features: [
     { icon: 'wallet', title: 'An account per character', body: 'Every player signs up and starts with the same balance. Cards, payments, savings vaults and a full transaction history.' },
-    { icon: 'target', title: 'Quests and a storyline', body: 'A questline that takes characters from the river to the shooting range to the trading floor, with rewards at every step.' },
     { icon: 'spade', title: 'A casino that keeps score', body: 'Blackjack, slots and roulette with fair odds. Every win and loss is booked on the account.' },
-    { icon: 'trend', title: 'Real markets, larp money', body: 'Invest in real companies at live prices. The market is real, the money never is.' },
+    { icon: 'briefcase', title: 'Statements that tell the story', body: 'Organisers book purchases, salaries and subscriptions from well-known brands straight onto a character’s account.' },
   ],
   faq: [
     { q: 'Is any real money involved?', a: 'No. Groat money cannot be bought, deposited or cashed out. It only exists inside the game.' },

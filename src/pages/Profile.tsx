@@ -147,7 +147,7 @@ export default function ProfilePage() {
         <p className="muted">
           {user.isDemo
             ? 'Balances, transactions, cards and contacts go back to their original demo state'
-            : 'Your balance, investments and history are removed from this browser. This can’t be undone.'}
+            : 'Your balance, vaults and history are removed from this browser. This can’t be undone.'}
         </p>
         <div className="row-actions">
           <button type="button" className="btn ghost" onClick={() => setConfirmReset(false)}>

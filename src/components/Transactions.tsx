@@ -3,18 +3,18 @@ import { CreditCard, Tag, Wallet, Calendar, Hash, StickyNote, Receipt } from 'lu
 import type { Transaction } from '../data/types'
 import { CATEGORY_LABEL, dayLabel, money, time } from '../lib/format'
 import { useBank } from '../store/BankContext'
-import { Avatar, Modal, Money } from './ui'
-import { IconWell } from './icons'
+import { Modal, Money } from './ui'
+import { TxIcon } from './icons'
 import { useToast } from './Toast'
 
 export function TransactionRow({ t, onClick, showAccount }: { t: Transaction; onClick: () => void; showAccount?: boolean }) {
   const { state } = useBank()
   const card = t.cardId ? state.cards.find((c) => c.id === t.cardId) : undefined
-  const meta = [time(t.date), t.subtitle ?? CATEGORY_LABEL[t.category], showAccount ? t.currency : null, card ? `•• ${card.number.slice(-4)}` : null].filter(Boolean).join(' · ')
+  const meta = [time(t.date), t.subtitle ?? CATEGORY_LABEL[t.category] ?? t.category, showAccount ? t.currency : null, card ? `•• ${card.number.slice(-4)}` : null].filter(Boolean).join(' · ')
   return (
     <li>
       <button type="button" className="tx-row" onClick={onClick}>
-        {t.category === 'transfers' ? <Avatar name={t.title} /> : <IconWell icon={t.icon} />}
+        <TxIcon t={t} />
         <span className="tx-main">
           <span className="tx-title">{t.title}</span>
           <span className="tx-meta">
@@ -71,7 +71,7 @@ function TransactionDetail({ t, onClose }: { t: Transaction | null; onClose: () 
   const card = t.cardId ? state.cards.find((c) => c.id === t.cardId) : undefined
   const d = new Date(t.date)
   const rows: [ReactNode, string, string][] = [
-    [<Tag size={16} />, 'Category', CATEGORY_LABEL[t.category]],
+    [<Tag size={16} />, 'Category', CATEGORY_LABEL[t.category] ?? t.category],
     [<Wallet size={16} />, 'Account', account ? `${account.name} (${account.currency})` : t.currency],
     [<Calendar size={16} />, 'Date', `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${time(t.date)}`],
     [<Receipt size={16} />, 'Status', t.status[0].toUpperCase() + t.status.slice(1)],
@@ -83,7 +83,7 @@ function TransactionDetail({ t, onClose }: { t: Transaction | null; onClose: () 
   return (
     <Modal open onClose={onClose}>
       <div className="tx-detail">
-        {t.category === 'transfers' ? <Avatar name={t.title} size={64} /> : <IconWell icon={t.icon} size={64} />}
+        <TxIcon t={t} size={64} />
         <h2>{t.title}</h2>
         <p className={`tx-detail-amount ${t.amount > 0 ? 'in' : ''} ${t.status === 'declined' ? 'struck' : ''}`}>{money(t.amount, t.currency, { sign: true })}</p>
         {t.status !== 'completed' && <span className={`status ${t.status}`}>{t.status === 'pending' ? 'Pending' : 'Declined, no money left your account'}</span>}

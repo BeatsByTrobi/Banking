@@ -6,7 +6,6 @@ import { DEMO_URL } from '../edition'
 import { useAuth } from '../auth/AuthContext'
 import { Logo } from '../components/Layout'
 import { BankCard } from '../components/BankCard'
-import { LiveMarket } from '../components/LiveMarket'
 import { ICONS } from '../components/icons'
 import { money } from '../lib/format'
 import { NewsCards, useNews } from './News'
@@ -32,9 +31,6 @@ export default function Landing() {
         <nav aria-label="Sections">
           <a href="#features" onClick={(e) => scrollTo(e, 'features')}>
             Features
-          </a>
-          <a href="#markets" onClick={(e) => scrollTo(e, 'markets')}>
-            Markets
           </a>
           <a href="#news" onClick={(e) => scrollTo(e, 'news')}>
             News
@@ -139,18 +135,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="markets" className="landing-section">
-        <div className="landing-split">
-          <div>
-            <h2>The market is real. The money isn’t.</h2>
-            <p className="muted">Players trade real companies at live prices with their Larp Bank euros. This graph is the actual market, updating as you watch.</p>
-          </div>
-          <div className="panel">
-            <LiveMarket height={220} compact />
-          </div>
-        </div>
-      </section>
-
       <section id="news" className="landing-section">
         <h2>News from the bank</h2>
         {news === null ? <p className="muted">Loading…</p> : news.length ? <NewsCards items={news} base="/welcome/news" /> : <p className="muted">No news yet. Check back soon.</p>}
@@ -175,7 +159,7 @@ export default function Landing() {
 
       <footer className="landing-foot">
         <p>
-          Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank and holds no real money. Market data comes from Yahoo Finance and is used for a game.
+          Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank and holds no real money. Brand names and logos belong to their owners and appear only as in-game merchants.
         </p>
         <Link to="/admin/login" className="link-btn">
           Bank staff

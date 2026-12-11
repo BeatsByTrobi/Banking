@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Home, ArrowLeftRight, CreditCard, Dices, Fish, LifeBuoy, ScrollText, Inbox, Megaphone, Newspaper, PieChart, TrendingUp, User, Bell, Search, Lock, LogOut, Eye, EyeOff, X } from 'lucide-react'
+import { Home, ArrowLeftRight, CreditCard, Dices, LifeBuoy, Inbox, Megaphone, Newspaper, PieChart, User, Bell, Search, Lock, LogOut, Eye, EyeOff, X } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useBank } from '../store/BankContext'
 import { useSite } from '../store/Site'
@@ -10,19 +10,16 @@ import { usePrefs } from '../store/Prefs'
 import { relative } from '../lib/format'
 import { Avatar } from './ui'
 
-type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; mobile?: boolean; flag?: 'casinoEnabled' | 'marketsEnabled' | 'gamesEnabled' }
+type NavItem = { to: string; label: string; icon: typeof Home; end?: boolean; mobile?: boolean; flag?: 'casinoEnabled' }
 const NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/payments', label: 'Payments', icon: ArrowLeftRight },
   { to: '/cards', label: 'Cards', icon: CreditCard, mobile: false },
-  { to: '/quests', label: 'Quests', icon: ScrollText },
-  { to: '/games', label: 'Games', icon: Fish, flag: 'gamesEnabled' },
-  { to: '/casino', label: 'Casino', icon: Dices, flag: 'casinoEnabled', mobile: false },
-  { to: '/markets', label: 'Markets', icon: TrendingUp, flag: 'marketsEnabled' },
+  { to: '/casino', label: 'Casino', icon: Dices, flag: 'casinoEnabled' },
+  { to: '/analytics', label: 'Analytics', icon: PieChart },
   { to: '/news', label: 'News', icon: Newspaper, mobile: false },
   { to: '/inbox', label: 'Inbox', icon: Inbox, mobile: false },
   { to: '/support', label: 'Support', icon: LifeBuoy, mobile: false },
-  { to: '/analytics', label: 'Analytics', icon: PieChart, mobile: false },
 ]
 
 function useNav() {
@@ -240,7 +237,7 @@ export function AppLayout() {
         <main className="content" id="content">
           <Outlet />
         </main>
-        <footer className="app-foot">Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank: no real accounts, cards, money or payments. Stock prices are real, the euros used to trade them are not.</footer>
+        <footer className="app-foot">Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank: no real accounts, cards, money or payments.</footer>
       </div>
       <nav className="bottom-nav" aria-label="Main">
         {nav.filter((n) => n.mobile !== false).map(({ to, label, icon: Icon, end }) => (

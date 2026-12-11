@@ -15,9 +15,10 @@ export type Category =
   | 'income'
   | 'topup'
   | 'exchange'
-  | 'invest'
   | 'savings'
   | 'casino'
+  /** Legacy categories from removed features (markets, minigames, quests); kept so old history still renders. */
+  | 'invest'
   | 'games'
   | 'quests'
 
@@ -53,6 +54,8 @@ export interface Transaction {
   status: 'completed' | 'pending' | 'declined'
   cardId?: string
   note?: string
+  /** Brand key (lib/brands.ts) for transactions with a known merchant; shown with its logo. */
+  brand?: string
 }
 
 export interface Contact {
@@ -83,19 +86,6 @@ export interface Card {
   accountId: string
   monthlyLimit: number
   settings: CardSettings
-}
-
-/** A position in a real, exchange-listed security (prices come from the live market feed). */
-export interface Holding {
-  symbol: string
-  name: string
-  /** Quote currency as reported by the exchange, e.g. USD, EUR, GBp. */
-  currency: string
-  quantity: number
-  /** Average purchase price in the quote currency. */
-  avgPrice: number
-  /** What the position cost in euros (sum of buys minus cost basis of sells). */
-  costEur: number
 }
 
 export type CasinoGame = 'blackjack' | 'slots' | 'roulette'
@@ -140,40 +130,14 @@ export interface BankState {
   transactions: Transaction[]
   contacts: Contact[]
   cards: Card[]
-  holdings: Holding[]
   vaults: Vault[]
   scheduled: ScheduledPayment[]
   requests: MoneyRequest[]
   notifications: AppNotification[]
   /** Local date (YYYY-MM-DD) of the last daily Uitkering payout. */
   lastUitkering: string
-  /** Symbols the player follows on the Markets page. */
-  watchlist: string[]
   /** Stake on the table for a hand still in play (blackjack). */
   activeBet?: { game: CasinoGame; amount: number }
   /** Admin grants already booked, so a retry never pays twice. */
   appliedGrants?: string[]
-  /** Counters that drive the questline. */
-  stats?: PlayerStats
-  /** Quest rewards and chapter bonuses already collected. */
-  quests?: { claimed: string[] }
-  /** Minigame plays used today (resets at local midnight). */
-  plays?: { date: string; fishing: number; range: number }
 }
-
-export interface PlayerStats {
-  fish: number
-  rareFish: number
-  bestFish: number
-  rangeRuns: number
-  bestRange: number
-  bjWins: number
-  slotWins: number
-  rouletteSpins: number
-  payments: number
-  stocksBought: number
-  stocksSold: number
-  newsRead: number
-}
-
-export type MiniGame = 'fishing' | 'range'

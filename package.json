@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Groat, a Larp Bank: a banking app for live-action roleplay with in-game money, quests, minigames, a casino, live stock markets, support tickets and an admin CMS.",
+  "description": "Groat, a Larp Bank: a banking app for live-action roleplay with in-game money, a casino, support tickets and an admin CMS that books brand transactions onto accounts.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && vite build --mode demo --outDir dist-demo",
@@ -18,7 +18,8 @@
     "lucide-react": "^1.68.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "simple-icons": "^16.40.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

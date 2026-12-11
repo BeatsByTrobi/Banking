@@ -9,7 +9,6 @@ import { api, ApiError, type SiteSettings } from '../lib/api'
 import { STATE_VERSION } from '../data/seed'
 import { IS_DEMO } from '../edition'
 import type { BankState } from '../data/types'
-import { MarketProvider } from '../store/Market'
 import { createFreshState, createSeedState } from '../data/seed'
 
 /**
@@ -25,9 +24,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (isLocked) return <LockScreen />
   return (
     <BankLoader key={user!.id}>
-      <MarketProvider>
-        <SyncProvider>{children}</SyncProvider>
-      </MarketProvider>
+      <SyncProvider>{children}</SyncProvider>
     </BankLoader>
   )
 }

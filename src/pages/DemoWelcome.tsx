@@ -17,7 +17,7 @@ export default function DemoWelcome() {
         <Logo />
         <div className="login-hero-copy">
           <h1>Look around a Larp Bank</h1>
-          <p>This is the Groat demo: a full account filled with sample characters, payments, cards, quests and investments. Play with anything. Nothing here touches the real bank.</p>
+          <p>This is the Groat demo: a full account filled with sample characters, payments, cards and savings vaults. Play with anything. Nothing here touches the real bank.</p>
         </div>
         <div className="login-card" aria-hidden>
           <BankCard card={{ design: 'graphite', number: '4000 0012 3456 4821', expiry: '09/29', cvv: '000', frozen: false, label: 'Debit', kind: 'physical' }} holder="Alex Morgan" />

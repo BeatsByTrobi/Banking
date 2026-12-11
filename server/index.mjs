@@ -1,7 +1,7 @@
 // Production server for Groat.
 //
-//   npm run build && npm start        main site (dist/) + API + market proxy
-//   npm run start:demo                demo only (dist-demo/) + market proxy, no API, no database
+//   npm run build && npm start        main site (dist/) + API
+//   npm run start:demo                demo only (dist-demo/), no API, no database
 //
 // One process can also serve both: requests whose Host starts with "demo."
 // (e.g. demo.groat.wtf) get the demo site, which never reaches the API.
@@ -11,7 +11,6 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { handleMarketRequest } from './market-proxy.mjs'
 
 const DEMO_ONLY = process.env.GROAT_EDITION === 'demo'
 const roots = {
@@ -33,10 +32,6 @@ createServer(async (req, res) => {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v)
   const isDemo = DEMO_ONLY || /^demo\./i.test(req.headers.host ?? '')
 
-  if (req.url.startsWith('/api/yahoo/')) {
-    req.url = req.url.slice('/api/yahoo'.length)
-    return handleMarketRequest(req, res)
-  }
   if (req.url.startsWith('/api/')) {
     if (isDemo || !handleApi) {
       res.statusCode = 404

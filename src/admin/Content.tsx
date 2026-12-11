@@ -188,7 +188,7 @@ const LINKS = [
   { value: '/', label: 'Home' },
   { value: '/news', label: 'News' },
   { value: '/casino', label: 'Casino' },
-  { value: '/markets', label: 'Markets' },
+  { value: '/transactions', label: 'Transactions' },
   { value: '/inbox', label: 'Inbox' },
 ]
 
