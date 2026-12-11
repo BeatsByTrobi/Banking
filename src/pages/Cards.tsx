@@ -71,7 +71,7 @@ export default function CardsPage() {
       <header className="page-head row">
         <div>
           <h1>Cards</h1>
-          <p className="muted">Freeze, reveal and control your Larp Bank cards</p>
+          <p className="muted">Freeze, reveal and control your cards</p>
         </div>
         <button type="button" className="btn primary" onClick={() => setCreating(true)}>
           <Plus size={18} /> New card

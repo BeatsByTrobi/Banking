@@ -4,7 +4,7 @@ import { api, ApiError, getToken, setToken, type ServerUser } from '../lib/api'
 import { IS_DEMO } from '../edition'
 
 /**
- * Accounts live on the Larp Bank server: players sign in with email + 4-digit
+ * Accounts live on the Trick server: players sign in with email + 4-digit
  * passcode, admins with email + password. The demo account is a local sandbox
  * that never touches the server.
  */

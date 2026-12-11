@@ -1,5 +1,5 @@
 // Set or reset an admin's password from the command line.
-// Usage: npm run admin:password -- admin@groat.wtf "a-new-long-password"
+// Usage: npm run admin:password -- admin@trick.wtf "a-new-long-password"
 import { db, emailHash, emailHint, hashSecret, newId, normEmail, now } from './db.mjs'
 
 const [email, password] = process.argv.slice(2)

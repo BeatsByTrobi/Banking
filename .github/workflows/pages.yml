@@ -1,4 +1,4 @@
-# Publishes the Groat demo (the browser-only sandbox) to GitHub Pages on every push to main.
+# Publishes the Trick demo (the browser-only sandbox) to GitHub Pages on every push to main.
 # The main site needs the Node server (accounts, database, admin, live prices), so it is
 # not hosted here; see README › Run it.
 name: Deploy demo to GitHub Pages

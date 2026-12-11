@@ -38,7 +38,7 @@ export default function InboxPage() {
       <header className="page-head row">
         <div>
           <h1>Inbox</h1>
-          <p className="muted">Messages and newsletters from the Larp Bank</p>
+          <p className="muted">Messages and newsletters from Trick</p>
         </div>
         <Segmented
           label="Inbox section"
@@ -113,7 +113,7 @@ export default function InboxPage() {
       <Modal open={!!open} onClose={() => setParams({})} title={open?.subject} wide>
         {open && (
           <>
-            <p className="muted small">Sent {new Date(open.sentAt).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} by the Larp Bank</p>
+            <p className="muted small">Sent {new Date(open.sentAt).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} by Trick</p>
             <Paragraphs text={open.body} />
           </>
         )}

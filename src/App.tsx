@@ -12,6 +12,7 @@ import { IS_DEMO } from './edition'
 import Landing from './pages/Landing'
 import HomePage from './pages/Home'
 import TransactionsPage from './pages/Transactions'
+import NewTransactionPage from './pages/NewTransaction'
 import PaymentsPage from './pages/Payments'
 import CardsPage from './pages/Cards'
 import AnalyticsPage from './pages/Analytics'
@@ -44,7 +45,7 @@ function FeatureGate({ flag, name, children }: { flag: 'casinoEnabled'; name: st
   return (
     <div className="page center-page">
       <h1>The {name} is closed</h1>
-      <p className="muted">The Larp Bank has closed the {name} for now. Check the news for when it reopens.</p>
+      <p className="muted">Trick has closed the {name} for now. Check the news for when it reopens.</p>
       <Link to="/news" className="btn">
         Read the news
       </Link>
@@ -124,6 +125,7 @@ export default function App() {
                 >
                   <Route index element={<HomePage />} />
                   <Route path="transactions" element={<TransactionsPage />} />
+                  <Route path="transactions/new" element={<NewTransactionPage />} />
                   <Route path="payments" element={<PaymentsPage />} />
                   <Route path="cards" element={<CardsPage />} />
                   <Route path="analytics" element={<AnalyticsPage />} />

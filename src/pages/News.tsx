@@ -31,7 +31,7 @@ export function Paragraphs({ text }: { text: string }) {
 
 export function useNews(limit = 20) {
   const [items, setItems] = useState<NewsItem[] | null>(IS_DEMO ? [] : null)
-  const [error, setError] = useState<string | undefined>(IS_DEMO ? 'News is published on the real Groat site. The demo isn’t connected to it.' : undefined)
+  const [error, setError] = useState<string | undefined>(IS_DEMO ? 'News is published on the real Trick site. The demo isn’t connected to it.' : undefined)
   useEffect(() => {
     if (IS_DEMO || !limit) return
     let alive = true
@@ -96,7 +96,7 @@ export default function NewsPage() {
     <div className="page narrow">
       <header className="page-head">
         <h1>News</h1>
-        <p className="muted">Announcements from the Larp Bank</p>
+        <p className="muted">Announcements from Trick</p>
       </header>
       <Section>
         {items === null ? (

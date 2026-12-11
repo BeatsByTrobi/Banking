@@ -5,7 +5,7 @@ import { Logo } from '../components/Layout'
 import { BankCard } from '../components/BankCard'
 import { MAIN_URL } from '../edition'
 
-/** Entry screen of the demo site (demo.groat.wtf). */
+/** Entry screen of the demo site (demo.trick.wtf). */
 export default function DemoWelcome() {
   const { isAuthenticated, login } = useAuth()
   const navigate = useNavigate()
@@ -16,8 +16,8 @@ export default function DemoWelcome() {
       <section className="login-hero">
         <Logo />
         <div className="login-hero-copy">
-          <h1>Look around a Larp Bank</h1>
-          <p>This is the Groat demo: a full account filled with sample characters, payments, cards and savings vaults. Play with anything. Nothing here touches the real bank.</p>
+          <h1>Look around Trick</h1>
+          <p>This is the Trick demo: a full account filled with sample contacts, payments, cards and savings vaults. Play with anything. Nothing here touches the real bank.</p>
         </div>
         <div className="login-card" aria-hidden>
           <BankCard card={{ design: 'graphite', number: '4000 0012 3456 4821', expiry: '09/29', cvv: '000', frozen: false, label: 'Debit', kind: 'physical' }} holder="Alex Morgan" />
@@ -28,7 +28,7 @@ export default function DemoWelcome() {
           <Logo />
         </div>
         <div className="login-box">
-          <h2>Groat demo</h2>
+          <h2>Trick demo</h2>
           <p className="muted">A sandbox that lives in this browser only</p>
           <button
             type="button"
@@ -48,7 +48,7 @@ export default function DemoWelcome() {
           <p className="switch-line">
             Ready for the real thing?{' '}
             <a href={MAIN_URL} className="link-btn inline">
-              Open a Groat account
+              Open a Trick account
             </a>
           </p>
         </div>

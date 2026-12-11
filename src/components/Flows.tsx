@@ -115,7 +115,7 @@ export function ExchangeModal({ open, onClose, fromId }: { open: boolean; onClos
             </div>
           </div>
           <p className="rate-line">
-            1 {a.currency} = {number(rate, 4)} {b.currency} · Larp Bank rate, no fees
+            1 {a.currency} = {number(rate, 4)} {b.currency} · Trick rate, no fees
           </p>
           {error && <p className="form-error">{error}</p>}
           <button className="btn primary block" disabled={!amount || from === to}>
@@ -136,7 +136,7 @@ export function DetailsModal({ open, onClose, accountId }: { open: boolean; onCl
     ['Beneficiary', `${user?.firstName} ${user?.lastName}`],
     ['IBAN', a.iban],
     ['BIC / SWIFT', a.bic],
-    ['Bank', 'Groat Larp Bank'],
+    ['Bank', 'Trick'],
     ['Currency', a.currency],
   ]
   return (

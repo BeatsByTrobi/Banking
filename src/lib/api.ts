@@ -1,4 +1,4 @@
-// Client for the Larp Bank API (server/api.mjs).
+// Client for the Trick API (server/api.mjs).
 
 import type { Category, IconKey } from '../data/types'
 
@@ -43,10 +43,10 @@ export async function api<T>(method: string, path: string, body?: unknown, opts:
       cache: 'no-store',
     })
   } catch {
-    throw new ApiError(0, 'Can’t reach the Larp Bank server')
+    throw new ApiError(0, 'Can’t reach the Trick server')
   }
   const type = res.headers.get('content-type') ?? ''
-  if (!type.includes('json')) throw new ApiError(res.status, 'The Larp Bank server isn’t running here (start it with npm run dev or npm start)')
+  if (!type.includes('json')) throw new ApiError(res.status, 'The Trick server isn’t running here (start it with npm run dev or npm start)')
   const data = await res.json()
   if (!res.ok) throw new ApiError(res.status, data.error ?? 'Request failed')
   return data as T

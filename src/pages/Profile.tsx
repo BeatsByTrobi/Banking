@@ -89,7 +89,7 @@ export default function ProfilePage() {
         <div className="setting-row">
           <span>
             <strong>Biometric login</strong>
-            <small>Simulated, Larp Bank always asks for the passcode</small>
+            <small>Simulated, Trick always asks for the passcode</small>
           </span>
           <Toggle checked={prefs.biometrics} label="Biometric login" onChange={(v) => setPref('biometrics', v)} />
         </div>
@@ -121,9 +121,9 @@ export default function ProfilePage() {
         </div>
       </Section>
 
-      <Section title="About Groat">
+      <Section title="About Trick">
         <p className="muted">
-          Groat is a Larp Bank: a banking app for live-action roleplay. Its money only exists in the game and can’t be bought, deposited or cashed out. Stock prices are real, the money is not.
+          Trick is a play bank. Its money can’t be bought, deposited or cashed out.
         </p>
         <div className="row-actions start">
           <button type="button" className="btn ghost" onClick={() => setConfirmReset(true)}>

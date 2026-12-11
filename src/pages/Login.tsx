@@ -38,10 +38,10 @@ export default function Login() {
       <section className="login-hero">
         <Logo />
         <div className="login-hero-copy">
-          <h1>The bank for your larp</h1>
+          <h1>Banking, the way it should feel</h1>
           <p>
-            Every character starts with {money(settings.startingBalance).replace('.00', '')} and collects a {money(settings.uitkering).replace('.00', '')} Uitkering every day. Play the casino, pay other
-            characters, and follow news from the bank. The money only exists in the game.
+            Every account starts with {money(settings.startingBalance).replace('.00', '')} and collects a {money(settings.uitkering).replace('.00', '')} Uitkering every day. Play the casino, pay other
+            people, and follow news from the bank.
           </p>
         </div>
         <div className="login-card" aria-hidden>
@@ -126,8 +126,8 @@ export default function Login() {
                 <ArrowLeft size={16} /> Log in instead
               </button>
               <h2>Create an account</h2>
-              <p className="muted">Your character starts with {money(settings.startingBalance)} in Larp Bank money</p>
-              {!settings.signupsOpen && <p className="form-error">Sign-ups are closed at the moment. Ask your game organisers.</p>}
+              <p className="muted">Your account starts with {money(settings.startingBalance)}</p>
+              {!settings.signupsOpen && <p className="form-error">Sign-ups are closed at the moment. Try again later.</p>}
               <div className="field-row">
                 <label className="field">
                   <span>First name</span>
@@ -194,9 +194,9 @@ export default function Login() {
           )}
         </div>
         <p className="login-disclaimer">
-          Groat is a Larp Bank for live-action roleplay. It is not a real bank and holds no real money. Never enter real banking details or a real PIN.{' '}
+          Trick is a play bank. Never enter real banking details or a real PIN.{' '}
           <Link to="/welcome" className="link-btn inline">
-            About Larp Bank
+            About Trick
           </Link>
         </p>
       </section>

@@ -80,9 +80,9 @@ export function createSeedState(now = new Date()): BankState {
   }
 
   const accounts: Account[] = [
-    { id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: 8452.37, iban: 'LU00 0000 LARP 0000 4821', bic: 'GROATLRPXXX' },
-    { id: 'acc-usd', name: 'US Dollar', currency: 'USD', balance: 1240.5, iban: 'LU00 0000 LARP 0000 7730', bic: 'GROATLRPXXX' },
-    { id: 'acc-gbp', name: 'British Pound', currency: 'GBP', balance: 615.2, iban: 'LU00 0000 LARP 0000 1964', bic: 'GROATLRPXXX' },
+    { id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: 8452.37, iban: 'LU00 0000 TRCK 0000 4821', bic: 'TRCKXXLLXXX' },
+    { id: 'acc-usd', name: 'US Dollar', currency: 'USD', balance: 1240.5, iban: 'LU00 0000 TRCK 0000 7730', bic: 'TRCKXXLLXXX' },
+    { id: 'acc-gbp', name: 'British Pound', currency: 'GBP', balance: 615.2, iban: 'LU00 0000 TRCK 0000 1964', bic: 'TRCKXXLLXXX' },
   ]
 
   const cards: Card[] = [
@@ -242,9 +242,9 @@ export function createFreshState(now = new Date(), startingBalance = STARTING_BA
   const created = now.toISOString()
   return {
     version: STATE_VERSION,
-    accounts: [{ id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: startingBalance, iban: `LU00 0000 LARP ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')} ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`, bic: 'GROATLRPXXX' }],
+    accounts: [{ id: 'acc-eur', name: 'Euro', currency: 'EUR', balance: startingBalance, iban: `LU00 0000 TRCK ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')} ${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`, bic: 'TRCKXXLLXXX' }],
     transactions: [
-      { id: 't-start', accountId: 'acc-eur', title: 'Starting balance', subtitle: 'Welcome to Groat', amount: startingBalance, currency: 'EUR', date: created, category: 'income', icon: 'wallet', status: 'completed' },
+      { id: 't-start', accountId: 'acc-eur', title: 'Starting balance', subtitle: 'Welcome to Trick', amount: startingBalance, currency: 'EUR', date: created, category: 'income', icon: 'wallet', status: 'completed' },
     ],
     contacts: [],
     cards: [
@@ -257,7 +257,18 @@ export function createFreshState(now = new Date(), startingBalance = STARTING_BA
     vaults: [],
     scheduled: [],
     requests: [],
-    notifications: [{ id: 'n-welcome', title: 'Welcome to Groat', body: `Your Larp Bank account is open with €${startingBalance.toLocaleString('en-IE')}. A daily Uitkering lands in your account every day.`, date: created, read: false }],
+    notifications: [{ id: 'n-welcome', title: 'Welcome to Trick', body: `Your Trick account is open with €${startingBalance.toLocaleString('en-IE')}. A daily Uitkering lands in your account every day.`, date: created, read: false }],
     lastUitkering: localDate(now),
+  }
+}
+
+/** Bring a saved state from the Groat era up to date: account numbers and bank texts. */
+export function migrateState(s: BankState): BankState {
+  const rename = (v?: string) => v?.replace(/\bGroat\b/g, 'Trick').replace(/Larp Bank/g, 'Trick')
+  return {
+    ...s,
+    accounts: s.accounts.map((a) => ({ ...a, iban: a.iban.replace(' LARP ', ' TRCK '), bic: a.bic === 'GROATLRPXXX' ? 'TRCKXXLLXXX' : a.bic })),
+    transactions: s.transactions.map((t) => (/Groat|Larp Bank/.test(`${t.title} ${t.subtitle ?? ''}`) ? { ...t, title: rename(t.title)!, subtitle: rename(t.subtitle) } : t)),
+    notifications: s.notifications.map((n) => (/Groat|Larp Bank/.test(`${n.title} ${n.body}`) ? { ...n, title: rename(n.title)!, body: rename(n.body)! } : n)),
   }
 }

@@ -153,7 +153,7 @@ export function AdminLogin() {
       >
         <Logo />
         <h1>Admin dashboard</h1>
-        <p className="muted">For the people running the Larp Bank</p>
+        <p className="muted">For the people running Trick</p>
         {user && <p className="notice">You’re signed in as a player. Signing in here switches to the admin account.</p>}
         <label className="field">
           <span>Email</span>
@@ -200,7 +200,7 @@ export function AdminOverview() {
     <div className="page">
       <header className="page-head">
         <h1>Overview</h1>
-        <p className="muted">The state of the Larp Bank right now</p>
+        <p className="muted">The state of Trick right now</p>
       </header>
       {error && <div className="notice">{error}</div>}
       <div className="stat-tiles">
@@ -350,7 +350,7 @@ export function AdminSettings() {
         <Section title="Demo">
           <label className="field">
             <span>Demo website address</span>
-            <input value={data.demoUrl} maxLength={200} onChange={(e) => set('demoUrl', e.target.value)} placeholder="https://demo.groat.wtf" />
+            <input value={data.demoUrl} maxLength={200} onChange={(e) => set('demoUrl', e.target.value)} placeholder="https://demo.trick.wtf" />
           </label>
           <p className="muted small">The demo runs as a separate site. The landing page’s “Try the demo” button links here; leave empty to hide it.</p>
         </Section>

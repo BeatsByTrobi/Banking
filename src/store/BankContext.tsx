@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { STATE_VERSION } from '../data/seed'
+import { migrateState, STATE_VERSION } from '../data/seed'
 import { useToast } from '../components/Toast'
 import { useSite } from './Site'
 import type { BankState, CardDesign, CardSettings, CasinoGame, Category, Currency, IconKey, Transaction } from '../data/types'
-import type { Grant } from '../lib/api'
+import type { Grant, GrantTx } from '../lib/api'
 import { ICONS } from '../components/icons'
 import { brandById, CATEGORY_ICON } from '../lib/brands'
 import { convert, daysBetween, localDate, money, uid } from '../lib/format'
@@ -20,7 +20,7 @@ export function loadLocal(userId: string, fresh: () => BankState): BankState {
     const raw = localStorage.getItem(storageKey(userId))
     if (raw) {
       const parsed = JSON.parse(raw) as BankState
-      if (parsed.version === STATE_VERSION) return forfeitOpenBet(parsed)
+      if (parsed.version === STATE_VERSION) return forfeitOpenBet(migrateState(parsed))
     }
   } catch {
     /* storage unavailable or corrupt — start from the initial state */
@@ -63,6 +63,25 @@ function adjust(s: BankState, accountId: string, delta: number): BankState {
 
 function addTx(s: BankState, t: Omit<Transaction, 'id' | 'date' | 'status'> & Partial<Pick<Transaction, 'status'>>): BankState {
   return { ...s, transactions: [{ status: 'completed', ...t, id: uid('t'), date: now() }, ...s.transactions] }
+}
+
+/** Book a transaction with merchant details, in date order. Declined ones don't move money. */
+function book(s: BankState, accountId: string, amount: number, m: GrantTx, own = false): BankState {
+  const acc = account(s, accountId)
+  const status = m.status ?? 'completed'
+  const next = status === 'declined' ? s : adjust(s, accountId, amount)
+  const brand = brandById(m.brand)
+  const category: Category = m.category ?? brand?.category ?? (amount > 0 ? 'income' : 'shopping')
+  const icon: IconKey = m.icon && m.icon in ICONS ? m.icon : brand?.icon ?? CATEGORY_ICON[category] ?? 'wallet'
+  const card = m.card && amount < 0 ? (s.cards.find((c) => c.accountId === accountId && !c.frozen) ?? s.cards.find((c) => c.accountId === accountId)) : undefined
+  const t: Transaction = {
+    id: uid('t'), accountId, title: m.title || brand?.name || 'Transaction', subtitle: m.subtitle?.trim() || undefined, amount, currency: acc.currency,
+    date: m.date ?? now(), category, icon, status, cardId: card?.id, note: m.note?.trim() || undefined, brand: brand?.id, own: own || undefined,
+  }
+  // Keep the history newest-first, also for backdated transactions.
+  const at = next.transactions.findIndex((x) => x.date <= t.date)
+  const transactions = at === -1 ? [...next.transactions, t] : [...next.transactions.slice(0, at), t, ...next.transactions.slice(at)]
+  return { ...next, transactions }
 }
 
 function account(s: BankState, id: string) {
@@ -127,23 +146,44 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
       applyGrant(g: Grant) {
         run((s) => {
           if (s.appliedGrants?.includes(g.id)) return s
-          const m = g.tx
-          const status = m?.status ?? 'completed'
-          let next: BankState = { ...s, appliedGrants: [...(s.appliedGrants ?? []), g.id].slice(-500) }
-          if (status !== 'declined') next = adjust(next, 'acc-eur', g.amount)
-          if (!m) return addTx(next, { accountId: 'acc-eur', title: 'Larp Bank', subtitle: g.reason, amount: g.amount, currency: 'EUR', category: g.amount > 0 ? 'income' : 'transfers', icon: 'benefit' })
-          const brand = brandById(m.brand)
-          const category: Category = m.category ?? brand?.category ?? (g.amount > 0 ? 'income' : 'shopping')
-          const icon: IconKey = m.icon && m.icon in ICONS ? m.icon : brand?.icon ?? CATEGORY_ICON[category] ?? 'wallet'
-          const card = m.card ? (s.cards.find((c) => c.accountId === 'acc-eur' && !c.frozen) ?? s.cards[0]) : undefined
-          const t: Transaction = {
-            id: uid('t'), accountId: 'acc-eur', title: m.title || brand?.name || g.reason, subtitle: m.subtitle || undefined, amount: g.amount, currency: 'EUR',
-            date: m.date ?? now(), category, icon, status, cardId: card?.id, note: m.note || undefined, brand: brand?.id,
-          }
-          // Keep the history newest-first, also for backdated transactions.
-          const at = next.transactions.findIndex((x) => x.date <= t.date)
-          const transactions = at === -1 ? [...next.transactions, t] : [...next.transactions.slice(0, at), t, ...next.transactions.slice(at)]
-          return { ...next, transactions }
+          const next: BankState = { ...s, appliedGrants: [...(s.appliedGrants ?? []), g.id].slice(-500) }
+          if (!g.tx) return addTx(adjust(next, 'acc-eur', g.amount), { accountId: 'acc-eur', title: 'Trick', subtitle: g.reason, amount: g.amount, currency: 'EUR', category: g.amount > 0 ? 'income' : 'transfers', icon: 'benefit' })
+          return book(next, 'acc-eur', g.amount, { ...g.tx, title: g.tx.title || g.reason })
+        })
+      },
+
+      /** The player books a transaction on their own account (same options as the admin page). */
+      addTransaction(accountId: string, amount: number, tx: GrantTx) {
+        run((s) => {
+          account(s, accountId)
+          if (!Number.isFinite(amount) || amount === 0) throw new DemoError('Enter an amount greater than zero')
+          if (Math.abs(amount) > 10_000_000) throw new DemoError('That amount is too large')
+          if (!tx.title.trim()) throw new DemoError('Enter who the transaction is with')
+          if (tx.date && Date.parse(tx.date) > Date.now() + 5 * 60_000) throw new DemoError('The date can’t be in the future')
+          return book(s, accountId, Math.round(amount * 100) / 100, tx, true)
+        })
+      },
+
+      /** Set an account to an exact balance by booking the difference. Returns the difference. */
+      setBalance(accountId: string, target: number, title = 'Balance adjustment') {
+        let diff = 0
+        run((s) => {
+          const a = account(s, accountId)
+          if (!Number.isFinite(target) || Math.abs(target) > 1_000_000_000) throw new DemoError('Enter a valid balance')
+          diff = Math.round((target - a.balance) * 100) / 100
+          if (diff === 0) throw new DemoError(`Your balance is already ${money(target, a.currency)}`)
+          return book(s, accountId, diff, { title: title.trim() || 'Balance adjustment', category: diff > 0 ? 'income' : 'transfers', icon: 'wallet' }, true)
+        })
+        return diff
+      },
+
+      /** Remove a transaction the player made themselves, and undo its effect on the balance. */
+      deleteTransaction(id: string) {
+        run((s) => {
+          const t = s.transactions.find((x) => x.id === id)
+          if (!t || !t.own) throw new DemoError('Only transactions you made yourself can be deleted')
+          const next = t.status === 'declined' ? s : adjust(s, t.accountId, -t.amount)
+          return { ...next, transactions: next.transactions.filter((x) => x.id !== id) }
         })
       },
 

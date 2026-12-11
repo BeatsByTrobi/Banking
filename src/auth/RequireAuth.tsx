@@ -9,7 +9,7 @@ import { api, ApiError, type SiteSettings } from '../lib/api'
 import { STATE_VERSION } from '../data/seed'
 import { IS_DEMO } from '../edition'
 import type { BankState } from '../data/types'
-import { createFreshState, createSeedState } from '../data/seed'
+import { createFreshState, createSeedState, migrateState } from '../data/seed'
 
 /**
  * Route guard for the player app. Visitors who aren't signed in see the landing
@@ -73,7 +73,7 @@ function BankLoader({ children }: { children: ReactNode }) {
     }
     api<{ state: BankState | null; settings: SiteSettings }>('GET', '/bank')
       .then(({ state, settings }) => {
-        if (state && state.version === STATE_VERSION) return setInitial(forfeitOpenBet(state))
+        if (state && state.version === STATE_VERSION) return setInitial(forfeitOpenBet(migrateState(state)))
         const fresh = createFreshState(new Date(), settings.startingBalance)
         setInitial(fresh)
         pending.current = fresh
@@ -114,7 +114,7 @@ function LockScreen() {
     <div className="lock-screen">
       <div className="lock-card">
         <Avatar name={`${user?.firstName} ${user?.lastName}`} size={64} />
-        <h1>Groat is locked</h1>
+        <h1>Trick is locked</h1>
         <p className="muted">Enter the passcode for {user?.email}</p>
         <Passcode
           error={error}

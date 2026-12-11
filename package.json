@@ -1,9 +1,9 @@
 {
-  "name": "groat",
+  "name": "trick",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Groat, a Larp Bank: a banking app for live-action roleplay with in-game money, a casino, support tickets and an admin CMS that books brand transactions onto accounts.",
+  "description": "Trick: a banking app with accounts, cards, payments, your own brand transactions, a casino, support tickets and an admin CMS.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && vite build --mode demo --outDir dist-demo",
@@ -12,7 +12,7 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.mjs",
     "admin:password": "node --disable-warning=ExperimentalWarning server/admin-password.mjs",
     "dev:demo": "vite --mode demo --port 5174",
-    "start:demo": "GROAT_EDITION=demo node server/index.mjs"
+    "start:demo": "TRICK_EDITION=demo node server/index.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.68.0",
