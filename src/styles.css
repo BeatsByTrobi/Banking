@@ -1,8 +1,8 @@
 /* ==========================================================================
-   Groat, the Larp Bank
+   Trick
    Direction: calm, exact, a little warm. The world is a wallet — a metal
-   card, brass coins and the security print of a banknote. Graphite chrome,
-   one brass accent, rich material only on the cards and the main chart.
+   card, a coin and the security print of a banknote. Graphite chrome,
+   one blue accent, rich material only on the cards and the main chart.
    Signature: the “Specimen” mark wherever the money is pretend.
    (Polished with the unslop skill by Damir Sokolovsky, @heydamir, CC BY 4.0.)
    ========================================================================== */
@@ -17,8 +17,8 @@
   --text: #171717;
   --text-2: #525252;
   --muted: #737373;
-  --accent: #8a6a2c;
-  --accent-soft: rgba(138, 106, 44, 0.12);
+  --accent: #2f62c8;
+  --accent-soft: rgba(47, 98, 200, 0.12);
   --primary-bg: #171717;
   --primary-text: #ffffff;
   --positive: #16a34a;
@@ -56,8 +56,8 @@
     --text: #ededed;
     --text-2: #a1a1a6;
     --muted: #85858b;
-    --accent: #d4b072;
-    --accent-soft: rgba(212, 176, 114, 0.14);
+    --accent: #6b9bf2;
+    --accent-soft: rgba(107, 155, 242, 0.16);
     --primary-bg: #ededed;
     --primary-text: #141415;
     --positive: #4cc38a;
@@ -91,8 +91,8 @@
   --text: #ededed;
   --text-2: #a1a1a6;
   --muted: #85858b;
-  --accent: #d4b072;
-  --accent-soft: rgba(212, 176, 114, 0.14);
+  --accent: #6b9bf2;
+  --accent-soft: rgba(107, 155, 242, 0.16);
   --primary-bg: #ededed;
   --primary-text: #141415;
   --positive: #4cc38a;
@@ -578,7 +578,7 @@ input[type='range'] {
 .logo .specimen {
   margin-left: 4px;
 }
-/* Flat brass coin with a pressed rim. */
+/* Flat blue coin with a pressed rim. */
 .logo-mark {
   width: 20px;
   height: 20px;
@@ -1796,7 +1796,7 @@ input[type='range'] {
 
 /* ==========================================================================
    The card — the product's main object. Real material, a guilloché
-   security print, a brass chip and a pressed number.
+   security print, a silver chip and a pressed number.
    ========================================================================== */
 .bank-card {
   position: relative;
@@ -1843,10 +1843,10 @@ input[type='range'] {
   height: 9.5cqi;
   border-radius: 1.6cqi;
   background:
-    linear-gradient(90deg, transparent 32%, rgba(80, 55, 15, 0.35) 32% 34%, transparent 34% 66%, rgba(80, 55, 15, 0.35) 66% 68%, transparent 68%),
-    linear-gradient(0deg, transparent 48%, rgba(80, 55, 15, 0.35) 48% 52%, transparent 52%),
-    linear-gradient(150deg, #ecd39c 0%, #c9a463 50%, #a8823f 100%);
-  box-shadow: inset 0 0 0 1px rgba(80, 55, 15, 0.35);
+    linear-gradient(90deg, transparent 32%, rgba(30, 40, 60, 0.3) 32% 34%, transparent 34% 66%, rgba(30, 40, 60, 0.3) 66% 68%, transparent 68%),
+    linear-gradient(0deg, transparent 48%, rgba(30, 40, 60, 0.3) 48% 52%, transparent 52%),
+    linear-gradient(150deg, #e3e8ef 0%, #bcc5d2 50%, #97a3b4 100%);
+  box-shadow: inset 0 0 0 1px rgba(30, 40, 60, 0.3);
 }
 .bank-card-number {
   margin-top: auto;
@@ -2796,7 +2796,7 @@ input[type='range'] {
   font-style: normal;
   font-family: var(--mono);
   font-size: 12px;
-  color: #d4b072;
+  color: #6b9bf2;
 }
 .cards {
   display: flex;
@@ -2837,8 +2837,8 @@ input[type='range'] {
 }
 .pcard.back {
   background:
-    repeating-linear-gradient(45deg, rgba(212, 176, 114, 0.22) 0 2px, transparent 2px 8px),
-    repeating-linear-gradient(-45deg, rgba(212, 176, 114, 0.22) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(45deg, rgba(107, 155, 242, 0.22) 0 2px, transparent 2px 8px),
+    repeating-linear-gradient(-45deg, rgba(107, 155, 242, 0.22) 0 2px, transparent 2px 8px),
     #232325;
   box-shadow: inset 0 0 0 4px #fbfaf7, inset 0 0 0 5px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.35);
 }
@@ -2929,7 +2929,7 @@ input[type='range'] {
   color: #c49a1a;
 }
 .sym-bell {
-  color: #9a7744;
+  color: #5a6f94;
 }
 .sym-clover {
   color: #2f7a4f;
@@ -2938,7 +2938,7 @@ input[type='range'] {
   color: #2f5fa8;
 }
 .sym-crown {
-  color: #8a6a2c;
+  color: #2f62c8;
 }
 .paytable {
   width: 100%;
@@ -3000,7 +3000,7 @@ input[type='range'] {
   fill: #23704a;
 }
 .pocket {
-  stroke: #d4b072;
+  stroke: #6b9bf2;
   stroke-width: 0.4;
 }
 .pocket-num {
@@ -3014,12 +3014,12 @@ input[type='range'] {
   fill: #5a3d24;
 }
 .wheel-hub {
-  fill: #c9a463;
-  stroke: #8a6a2c;
+  fill: #4f82e0;
+  stroke: #2f62c8;
   stroke-width: 1.5;
 }
 .wheel-spoke {
-  stroke: #8a6a2c;
+  stroke: #2f62c8;
   stroke-width: 2;
 }
 .wheel-pointer {
@@ -3133,8 +3133,8 @@ input[type='range'] {
   border-radius: 13px;
   display: grid;
   place-items: center;
-  background: #d4b072;
-  color: #1a1408;
+  background: #6b9bf2;
+  color: #0b1630;
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 500;
@@ -4273,7 +4273,7 @@ input[type='range'] {
   padding: 0 5px;
   border-radius: 9px;
   background: var(--accent);
-  color: #1a1408;
+  color: #0b1630;
   font-family: var(--mono);
   font-size: 11px;
   line-height: 18px;

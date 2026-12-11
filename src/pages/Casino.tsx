@@ -545,7 +545,7 @@ export default function CasinoPage() {
       <header className="page-head row">
         <div>
           <h1>Casino</h1>
-          <p className="muted">Play with your Euro balance. Pretend money only, nothing here can be bought or cashed out</p>
+          <p className="muted">Play with your Euro balance</p>
         </div>
         <Segmented label="Game" value={game} onChange={(g) => setParams({ game: g }, { replace: true })} options={GAMES} />
       </header>

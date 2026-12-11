@@ -1,4 +1,4 @@
-// Domain types for Groat, the Larp Bank. All money here is in-game money.
+// Domain types for Trick. All money here is play money.
 
 export type Currency = 'EUR' | 'USD' | 'GBP'
 
@@ -56,6 +56,8 @@ export interface Transaction {
   note?: string
   /** Brand key (lib/brands.ts) for transactions with a known merchant; shown with its logo. */
   brand?: string
+  /** Made by the player themselves (can be deleted again). */
+  own?: boolean
 }
 
 export interface Contact {

@@ -2,7 +2,7 @@
 //
 // Logos are the CC0 glyphs from simple-icons (https://simpleicons.org). Brands
 // simple-icons doesn't carry get a monogram in their brand colour. The names and
-// logos are trademarks of their owners and are used here only to make in-game
+// logos are trademarks of their owners and are used here only to make play-money
 // statements look familiar; no real company is involved.
 
 import {

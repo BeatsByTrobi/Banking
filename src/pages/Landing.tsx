@@ -12,7 +12,7 @@ import { NewsCards, useNews } from './News'
 import { DEFAULT_LANDING } from '../lib/landing'
 import type { IconKey } from '../data/types'
 
-/** Public home of the Larp Bank. Copy comes from the admin CMS (Landing page). */
+/** Public home of Trick. Copy comes from the admin CMS (Landing page). */
 export default function Landing() {
   const { settings, landing, refresh } = useSite()
   // Always show the latest CMS content when the page opens.
@@ -80,17 +80,12 @@ export default function Landing() {
               <dt>Daily Uitkering</dt>
               <dd>{money(settings.uitkering)}</dd>
             </div>
-            <div>
-              <dt>Real money involved</dt>
-              <dd>None</dd>
-            </div>
           </dl>
         </div>
         <div className="landing-visual" aria-hidden>
           <div className="preview">
             <div className="preview-top">
               <span className="muted small">Euro account</span>
-              <span className="specimen">Larp Bank</span>
             </div>
             <div className="preview-balance">
               {money(settings.startingBalance + settings.uitkering * 3).replace(/\.\d+$/, '')}
@@ -111,14 +106,14 @@ export default function Landing() {
               </li>
             </ul>
             <div className="preview-card">
-              <BankCard card={{ design: 'graphite', number: '4000 0012 3456 4821', expiry: '09/29', cvv: '000', frozen: false, label: 'Debit', kind: 'physical' }} holder="Your character" />
+              <BankCard card={{ design: 'graphite', number: '4000 0012 3456 4821', expiry: '09/29', cvv: '000', frozen: false, label: 'Debit', kind: 'physical' }} holder="Your name" />
             </div>
           </div>
         </div>
       </section>
 
       <section id="features" className="landing-section">
-        <h2>Everything a character needs from a bank</h2>
+        <h2>Everything you need from a bank</h2>
         <div className="feature-grid">
           {content.features.map((f) => {
             const Icon = ICONS[(f.icon as IconKey) in ICONS ? (f.icon as IconKey) : 'wallet']
@@ -159,7 +154,7 @@ export default function Landing() {
 
       <footer className="landing-foot">
         <p>
-          Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank and holds no real money. Brand names and logos belong to their owners and appear only as in-game merchants.
+          Trick is a play bank: no real money is held or moved. Brand names and logos belong to their owners.
         </p>
         <Link to="/admin/login" className="link-btn">
           Bank staff

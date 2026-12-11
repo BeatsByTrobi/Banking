@@ -64,7 +64,7 @@ export function TransactionList({ items, showAccount, limit }: { items: Transact
 }
 
 function TransactionDetail({ t, onClose }: { t: Transaction | null; onClose: () => void }) {
-  const { state } = useBank()
+  const { state, actions } = useBank()
   const toast = useToast()
   if (!t) return <Modal open={false} onClose={onClose}>{null}</Modal>
   const account = state.accounts.find((a) => a.id === t.accountId)
@@ -102,9 +102,27 @@ function TransactionDetail({ t, onClose }: { t: Transaction | null; onClose: () 
           <button type="button" className="btn ghost" onClick={() => toast('Statement generated')}>
             Get statement
           </button>
-          <button type="button" className="btn ghost" onClick={() => toast('Thanks, the bank has noted this')}>
-            Report an issue
-          </button>
+          {t.own ? (
+            <button
+              type="button"
+              className="btn ghost danger"
+              onClick={() => {
+                try {
+                  actions.deleteTransaction(t.id)
+                  toast(`${t.title} deleted`)
+                  onClose()
+                } catch (e) {
+                  toast((e as Error).message, 'error')
+                }
+              }}
+            >
+              Delete
+            </button>
+          ) : (
+            <button type="button" className="btn ghost" onClick={() => toast('Thanks, the bank has noted this')}>
+              Report an issue
+            </button>
+          )}
         </div>
       </div>
     </Modal>

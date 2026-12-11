@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Search, SearchX } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Plus, Search, SearchX } from 'lucide-react'
 import { useBank } from '../store/BankContext'
 import { CATEGORY_LABEL, convert, money } from '../lib/format'
 import { TransactionList } from '../components/Transactions'
@@ -49,11 +49,16 @@ export default function TransactionsPage() {
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1>Transactions</h1>
-        <p className="muted">
-          {items.length} results · <span className="pos">{money(totals.inn, 'EUR', { sign: true })}</span> in · {money(-totals.out)} out
-        </p>
+      <header className="page-head row">
+        <div>
+          <h1>Transactions</h1>
+          <p className="muted">
+            {items.length} results · <span className="pos">{money(totals.inn, 'EUR', { sign: true })}</span> in · {money(-totals.out)} out
+          </p>
+        </div>
+        <Link to="/transactions/new" className="btn primary">
+          <Plus size={16} /> New transaction
+        </Link>
       </header>
       <Section>
         <div className="filters">

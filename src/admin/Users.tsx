@@ -38,7 +38,7 @@ export default function AdminUsers() {
       <header className="page-head row">
         <div>
           <h1>Players</h1>
-          <p className="muted">{data ? `${data.length} ${data.length === 1 ? 'player' : 'players'}` : 'Everyone with a Larp Bank account'}</p>
+          <p className="muted">{data ? `${data.length} ${data.length === 1 ? 'player' : 'players'}` : 'Everyone with a Trick account'}</p>
         </div>
       </header>
       <Section>

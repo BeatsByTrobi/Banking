@@ -28,7 +28,7 @@ export default function PaymentsPage() {
     <div className="page">
       <header className="page-head">
         <h1>Payments</h1>
-        <p className="muted">Send and request Larp Bank money from other characters, instantly and free</p>
+        <p className="muted">Send and request money, instantly and free</p>
       </header>
 
       <div className="action-tiles">
@@ -37,7 +37,7 @@ export default function PaymentsPage() {
             <Send size={18} />
           </span>
           <strong>Send</strong>
-          <small>To a Groat contact</small>
+          <small>To a Trick contact</small>
         </button>
         <button type="button" className="action-tile" onClick={() => setPick('request')}>
           <span className="tile-icon">
@@ -257,7 +257,7 @@ function AddContactModal({ open, onClose }: { open: boolean; onClose: () => void
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Jordan Lee" maxLength={40} />
         </label>
         <label className="field">
-          <span>Groat handle (optional)</span>
+          <span>Trick handle (optional)</span>
           <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@jordan" maxLength={24} />
         </label>
         {error && <p className="form-error">{error}</p>}

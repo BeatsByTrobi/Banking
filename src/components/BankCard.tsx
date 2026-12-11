@@ -5,7 +5,7 @@ import type { Card } from '../data/types'
 export const DESIGNS: Record<Card['design'], { label: string; base: string; ink: string; text: string }> = {
   graphite: { label: 'Graphite', base: 'linear-gradient(160deg, #3a3a3d 0%, #232325 55%, #19191b 100%)', ink: 'rgba(255,255,255,0.16)', text: '#ededed' },
   ink: { label: 'Ink', base: 'linear-gradient(160deg, #263247 0%, #172030 55%, #101722 100%)', ink: 'rgba(180,200,235,0.18)', text: '#eef0f5' },
-  brass: { label: 'Brass', base: 'linear-gradient(160deg, #d9bb83 0%, #b8925a 55%, #9a7744 100%)', ink: 'rgba(60,40,10,0.2)', text: '#2a1f10' },
+  brass: { label: 'Blue', base: 'linear-gradient(160deg, #7fa6ee 0%, #3f6fd0 55%, #24489a 100%)', ink: 'rgba(10,25,60,0.22)', text: '#ffffff' },
   sage: { label: 'Sage', base: 'linear-gradient(160deg, #6f8273 0%, #56685a 55%, #475749 100%)', ink: 'rgba(235,245,235,0.2)', text: '#f1f4ef' },
   bone: { label: 'Bone', base: 'linear-gradient(160deg, #f1ece2 0%, #e2dbcd 55%, #d6cebd 100%)', ink: 'rgba(70,55,30,0.16)', text: '#1f1b16' },
 }
@@ -52,7 +52,7 @@ export function BankCard({ card, revealed = false, compact = false, holder }: { 
     >
       {!compact && <Guilloche ink={d.ink} />}
       <div className="bank-card-top">
-        <span className="bank-card-brand">groat</span>
+        <span className="bank-card-brand">trick</span>
         {!compact && <span className="specimen on-card">Specimen</span>}
       </div>
       {!compact && <span className="chip" aria-hidden />}

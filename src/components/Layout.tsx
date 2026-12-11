@@ -31,8 +31,7 @@ export function Logo() {
   return (
     <span className="logo">
       <span className="logo-mark" aria-hidden />
-      groat
-      <span className="specimen">Larp Bank</span>
+      trick
     </span>
   )
 }
@@ -206,7 +205,6 @@ export function AppLayout() {
           </NavLink>
         </nav>
         <div className="sidebar-foot">
-          <p className="demo-note">Larp Bank money only exists in the game. It can’t be bought or cashed out</p>
           <div className="sidebar-user">
             <Avatar name={`${user?.firstName} ${user?.lastName}`} size={32} />
             <span>
@@ -237,7 +235,7 @@ export function AppLayout() {
         <main className="content" id="content">
           <Outlet />
         </main>
-        <footer className="app-foot">Groat is a Larp Bank, a banking app for live-action roleplay. It is not a real bank: no real accounts, cards, money or payments.</footer>
+        <footer className="app-foot">Trick is a play bank. Balances, cards and payments in Trick are not real money.</footer>
       </div>
       <nav className="bottom-nav" aria-label="Main">
         {nav.filter((n) => n.mobile !== false).map(({ to, label, icon: Icon, end }) => (

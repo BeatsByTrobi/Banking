@@ -52,7 +52,7 @@ export function Thread({ ticket, me, onSend, sending, closedNote }: { ticket: Ti
       <ol className="messages">
         {ticket.messages?.map((m) => (
           <li key={m.id} className={`bubble ${m.role === me ? 'mine' : 'theirs'}`}>
-            <span className="bubble-author">{m.role === 'admin' ? 'Groat support' : me === 'admin' ? ticket.player?.name ?? 'Player' : 'You'}</span>
+            <span className="bubble-author">{m.role === 'admin' ? 'Trick support' : me === 'admin' ? ticket.player?.name ?? 'Player' : 'You'}</span>
             <p>{m.body}</p>
             <time dateTime={m.createdAt}>{relative(m.createdAt)}</time>
           </li>
@@ -139,7 +139,7 @@ export default function SupportPage() {
         <header className="page-head">
           <h1>Support</h1>
         </header>
-        <div className="notice">Support chat needs a real Groat account. The demo is a sandbox and isn’t connected to the bank.</div>
+        <div className="notice">Support chat needs a real Trick account. The demo is a sandbox and isn’t connected to the bank.</div>
       </div>
     )
 

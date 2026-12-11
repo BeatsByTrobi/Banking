@@ -1,4 +1,4 @@
-// Groat API. Mounted at /api by the dev server (Vite plugin) and by server/index.mjs.
+// Trick API. Mounted at /api by the dev server (Vite plugin) and by server/index.mjs.
 //
 // Players sign in with email + 4-digit passcode, admins with email + password.
 // Each player's bank state is written by their own client; admins never edit it
@@ -264,7 +264,7 @@ route('POST', '/auth/login', ({ body }) => {
   }
   if (body.admin && user.role !== 'admin') fail(403, 'This is not an admin account')
   if (!body.admin && user.role === 'admin') fail(403, 'Admins sign in at the admin dashboard')
-  if (user.status === 'suspended') fail(403, 'This account is suspended. Contact your game organisers.')
+  if (user.status === 'suspended') fail(403, 'This account is suspended. Contact support.')
   attempts.delete(key)
   return startSession(user)
 })
@@ -453,7 +453,7 @@ route('POST', '/admin/users/:id/grant', ({ req, params, body }) => {
   const u = findPlayer(params.id)
   const amount = Math.round(Number(body.amount) * 100) / 100
   if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 1_000_000) fail(400, 'Enter an amount between -1,000,000 and 1,000,000')
-  const reason = str(body.reason, 120) || (amount > 0 ? 'Payment from Groat' : 'Charge by Groat')
+  const reason = str(body.reason, 120) || (amount > 0 ? 'Payment from Trick' : 'Charge by Trick')
   const g = { id: newId('g'), userId: u.id, amount, reason, createdAt: now() }
   qg.insert.run(g.id, u.id, amount, reason, g.createdAt, null, a.id)
   if (body.notify !== false) notify({ title: amount > 0 ? 'Money received' : 'Balance adjusted', body: `${reason}: ${amount > 0 ? '+' : '−'}€${Math.abs(amount).toFixed(2)}`, audience: [u.id], by: a.id })
@@ -766,7 +766,7 @@ export async function handleApi(req, res) {
       return send(res, 200, result)
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.message })
-      console.error('[groat] api error', e)
+      console.error('[trick] api error', e)
       return send(res, 500, { error: 'Something went wrong' })
     }
   }

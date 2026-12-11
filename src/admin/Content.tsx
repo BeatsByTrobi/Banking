@@ -338,7 +338,7 @@ export function AdminNewsletters() {
           >
             <label className="field">
               <span>Subject</span>
-              <input value={subject} maxLength={160} onChange={(e) => setSubject(e.target.value)} placeholder="This week in the Larp Bank" />
+              <input value={subject} maxLength={160} onChange={(e) => setSubject(e.target.value)} placeholder="This week at Trick" />
             </label>
             <label className="field">
               <span>Letter</span>
@@ -351,7 +351,7 @@ export function AdminNewsletters() {
         </Section>
         <Section title="Preview">
           <div className="letter-preview">
-            <small className="muted">From the Larp Bank</small>
+            <small className="muted">From Trick</small>
             <h2>{subject || 'Subject'}</h2>
             {body.trim() ? <Paragraphs text={body} /> : <p className="muted">Your letter appears here as players will read it.</p>}
           </div>
@@ -438,7 +438,7 @@ export function AdminLanding() {
       <header className="page-head row">
         <div>
           <h1>Landing page</h1>
-          <p className="muted">The public front door of your Larp Bank</p>
+          <p className="muted">The public front door of Trick</p>
         </div>
         <Link to="/welcome" target="_blank" className="btn">
           <ExternalLink size={16} /> View page

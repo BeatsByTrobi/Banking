@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeftRight, CreditCard, Dices, Info, Send } from 'lucide-react'
+import { ArrowLeftRight, CreditCard, Dices, Info, Plus, Send } from 'lucide-react'
 import { useBank } from '../store/BankContext'
 import { useAuth } from '../auth/AuthContext'
 import { convert, money, SPEND_CATEGORIES } from '../lib/format'
@@ -85,13 +85,14 @@ export default function HomePage() {
                 </span>
               </div>
               <div className="quick-actions">
-                <QuickAction primary icon={<Dices size={18} />} label="Casino" onClick={() => navigate('/casino')} />
+                <QuickAction primary icon={<Plus size={18} />} label="Add" onClick={() => navigate('/transactions/new')} />
                 {state.accounts.length > 1 ? (
                   <QuickAction icon={<ArrowLeftRight size={18} />} label="Exchange" onClick={() => setModal('exchange')} />
                 ) : (
                   <QuickAction icon={<CreditCard size={18} />} label="Cards" onClick={() => navigate('/cards')} />
                 )}
                 <QuickAction icon={<Send size={18} />} label="Send" onClick={() => navigate('/payments')} />
+                <QuickAction icon={<Dices size={18} />} label="Casino" onClick={() => navigate('/casino')} />
                 <QuickAction icon={<Info size={18} />} label="Details" onClick={() => setModal('details')} />
               </div>
             </div>

@@ -1,10 +1,10 @@
-// Production server for Groat.
+// Production server for Trick.
 //
 //   npm run build && npm start        main site (dist/) + API
 //   npm run start:demo                demo only (dist-demo/), no API, no database
 //
 // One process can also serve both: requests whose Host starts with "demo."
-// (e.g. demo.groat.wtf) get the demo site, which never reaches the API.
+// (e.g. demo.trick.wtf) get the demo site, which never reaches the API.
 // PORT defaults to 3000.
 
 import { createServer } from 'node:http'
@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const DEMO_ONLY = process.env.GROAT_EDITION === 'demo'
+const DEMO_ONLY = (process.env.TRICK_EDITION ?? process.env.GROAT_EDITION) === 'demo'
 const roots = {
   main: fileURLToPath(new URL('../dist/', import.meta.url)),
   demo: fileURLToPath(new URL('../dist-demo/', import.meta.url)),
@@ -53,4 +53,4 @@ createServer(async (req, res) => {
     res.statusCode = 404
     res.end('Not found')
   }
-}).listen(Number(process.env.PORT) || 3000, () => console.log(`Groat ${DEMO_ONLY ? 'demo' : 'main site'} running on http://localhost:${Number(process.env.PORT) || 3000}`))
+}).listen(Number(process.env.PORT) || 3000, () => console.log(`Trick ${DEMO_ONLY ? 'demo' : 'main site'} running on http://localhost:${Number(process.env.PORT) || 3000}`))
