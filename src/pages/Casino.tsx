@@ -224,8 +224,18 @@ function Slots() {
   const [error, setError] = useState<string>()
   const spinning = stopped.some((s) => !s)
   const timers = useRef<number[]>([])
+  const shuffle = useRef<number | undefined>(undefined)
+  // The outcome is fixed when the spin starts. Leaving mid-spin still books it.
+  const unsettled = useRef<(() => void) | null>(null)
 
-  useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
+  useEffect(
+    () => () => {
+      timers.current.forEach(window.clearTimeout)
+      window.clearInterval(shuffle.current)
+      unsettled.current?.()
+    },
+    [],
+  )
 
   const spin = () => {
     setError(undefined)
@@ -236,20 +246,27 @@ function Slots() {
     }
     const final = [spinReel(), spinReel(), spinReel()]
     const stake = bet
+    const mult = slotMultiplier(final)
+    const payout = stake * mult
+    const labels = final.map((s) => SLOT_ICON[s].label).join(' · ')
+    const settle = () => {
+      unsettled.current = null
+      actions.settle('slots', payout, mult ? `${labels} · ${mult}x` : labels)
+    }
+    unsettled.current = settle
+    timers.current = []
     setResult(null)
     setStopped([false, false, false])
-    const shuffle = window.setInterval(() => setReels((r) => r.map(() => SLOT_SYMBOLS[randomInt(SLOT_SYMBOLS.length)])), 90)
+    shuffle.current = window.setInterval(() => setReels((r) => r.map(() => SLOT_SYMBOLS[randomInt(SLOT_SYMBOLS.length)])), 90)
     ;[700, 1100, 1500].forEach((ms, i) =>
       timers.current.push(
         window.setTimeout(() => {
           setReels((r) => r.map((s, j) => (j <= i ? final[j] : s)))
           setStopped((st) => st.map((s, j) => (j <= i ? true : s)))
           if (i === 2) {
-            window.clearInterval(shuffle)
+            window.clearInterval(shuffle.current)
             setReels(final)
-            const mult = slotMultiplier(final)
-            const payout = stake * mult
-            actions.settle('slots', payout, mult ? `${final.map((s) => SLOT_ICON[s].label).join(' · ')} · ${mult}x` : final.map((s) => SLOT_ICON[s].label).join(' · '))
+            settle()
             setResult({ mult, payout, bet: stake })
           }
         }, ms),

@@ -28,7 +28,8 @@ const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
 }
 
-createServer(async (req, res) => {
+/** Serves one request. Anything it throws is answered here, so one bad request can't stop the server. */
+async function serve(req, res) {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v)
   const isDemo = DEMO_ONLY || /^demo\./i.test(req.headers.host ?? '')
 
@@ -43,7 +44,14 @@ createServer(async (req, res) => {
   }
 
   const root = isDemo ? roots.demo : roots.main
-  const path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://local').pathname)))
+  let pathname
+  try {
+    pathname = decodeURIComponent(new URL(req.url, 'http://local').pathname)
+  } catch {
+    res.statusCode = 400
+    return res.end('Bad request')
+  }
+  const path = normalize(join(root, pathname))
   const file = path.startsWith(root) && extname(path) ? path : join(root, 'index.html')
   try {
     const body = await readFile(file)
@@ -53,4 +61,12 @@ createServer(async (req, res) => {
     res.statusCode = 404
     res.end('Not found')
   }
+}
+
+createServer((req, res) => {
+  serve(req, res).catch((e) => {
+    console.error('[trick] request failed', req.method, req.url, e)
+    if (!res.headersSent) res.statusCode = 500
+    res.end()
+  })
 }).listen(Number(process.env.PORT) || 3000, () => console.log(`Trick ${DEMO_ONLY ? 'demo' : 'main site'} running on http://localhost:${Number(process.env.PORT) || 3000}`))
