@@ -299,15 +299,28 @@ route('GET', '/bank', ({ req }) => ({ state: parseBank(q.bank.get(authed(req, 'p
 route('PUT', '/bank', ({ req, body }) => {
   const { user } = authed(req, 'player')
   if (!body.state || typeof body.state !== 'object' || !Array.isArray(body.state.accounts)) fail(400, 'Invalid bank state')
-  q.saveBank.run(user.id, JSON.stringify(body.state), now())
+  const at = now()
+  tx(() => {
+    q.saveBank.run(user.id, JSON.stringify(body.state), at)
+    ackApplied(user.id, body.state, at)
+  })
   return { ok: true }
 })
+
+/**
+ * A grant counts as delivered once a saved bank state lists it in appliedGrants, so a
+ * save that never arrives can't lose an admin's transaction. Returns what is still due.
+ */
+function ackApplied(userId, state, at = now()) {
+  const applied = new Set(Array.isArray(state?.appliedGrants) ? state.appliedGrants : [])
+  return qg.pendingFor.all(userId).filter((g) => (applied.has(g.id) ? (qg.ack.run(at, g.id, userId), false) : true))
+}
 
 route('GET', '/sync', ({ req }) => {
   const { user } = authed(req, 'player')
   return {
     notifications: notificationsFor(user),
-    grants: qg.pendingFor.all(user.id).map(grantView),
+    grants: ackApplied(user.id, parseBank(q.bank.get(user.id))).map(grantView),
     unreadTickets: db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE user_id = ? AND unread_player = 1').get(user.id).c,
     settings: settings(),
   }
@@ -754,7 +767,12 @@ route('PUT', '/admin/password', ({ req, body }) => {
 /* ------------------------------------------------------------------ handler */
 
 export async function handleApi(req, res) {
-  const url = new URL(req.url, 'http://local')
+  let url
+  try {
+    url = new URL(req.url, 'http://local')
+  } catch {
+    return send(res, 400, { error: 'Bad request' })
+  }
   const path = url.pathname.replace(/\/+$/, '') || '/'
   for (const r of routes) {
     if (r.method !== req.method) continue
@@ -766,6 +784,7 @@ export async function handleApi(req, res) {
       return send(res, 200, result)
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.message })
+      if (e instanceof URIError) return send(res, 400, { error: 'Bad request' })
       console.error('[trick] api error', e)
       return send(res, 500, { error: 'Something went wrong' })
     }

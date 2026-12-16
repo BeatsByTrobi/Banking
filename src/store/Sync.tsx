@@ -28,6 +28,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<ServerNotification[]>([])
   const [unreadTickets, setUnreadTickets] = useState(0)
   const seen = useRef<Set<string> | null>(null)
+  const announced = useRef(new Set<string>())
   const server = !!user && !user.isDemo
 
   const refresh = useCallback(async () => {
@@ -39,13 +40,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (seen.current) for (const n of data.notifications) if (!seen.current.has(n.id) && !n.read) toast(n.title)
       seen.current = new Set(data.notifications.map((n) => n.id))
       setNotifications(data.notifications)
-      if (data.grants.length) {
-        for (const g of data.grants) {
-          actions.applyGrant(g)
-          toast(`${g.reason}: ${money(g.amount, 'EUR', { sign: true })}`)
-        }
-        // Acknowledge after the new balance has been saved; applyGrant ignores repeats.
-        window.setTimeout(() => api('POST', '/grants/ack', { ids: data.grants.map((g) => g.id) }).catch(() => {}), 2500)
+      // The server marks a grant delivered when it saves a bank state that lists it in
+      // appliedGrants, so one can come back here until that save lands. applyGrant
+      // ignores repeats; the toast is shown once.
+      for (const g of data.grants) {
+        actions.applyGrant(g)
+        if (announced.current.has(g.id)) continue
+        announced.current.add(g.id)
+        toast(`${g.reason}: ${money(g.amount, 'EUR', { sign: true })}`)
       }
     } catch (e) {
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) logout(e.message)
