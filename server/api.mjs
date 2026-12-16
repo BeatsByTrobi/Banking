@@ -73,8 +73,9 @@ const q = {
   dropUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
   expireSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
   setSecret: db.prepare('UPDATE users SET secret_salt = ?, secret_hash = ?, peppered = 1 WHERE id = ?'),
-  bank: db.prepare('SELECT state, saved_at FROM banks WHERE user_id = ?'),
-  saveBank: db.prepare('INSERT INTO banks (user_id, state, saved_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, saved_at = excluded.saved_at'),
+  bank: db.prepare('SELECT state, saved_at, rev FROM banks WHERE user_id = ?'),
+  saveBank: db.prepare('INSERT INTO banks (user_id, state, saved_at, rev) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, saved_at = excluded.saved_at, rev = excluded.rev'),
+  backupBank: db.prepare('INSERT INTO bank_backups (user_id, state, saved_at, replaced_at) VALUES (?, ?, ?, ?)'),
 }
 
 function startSession(user) {
@@ -294,17 +295,29 @@ route('DELETE', '/me', ({ req }) => {
   return { ok: true }
 })
 
-route('GET', '/bank', ({ req }) => ({ state: parseBank(q.bank.get(authed(req, 'player').user.id)), settings: settings() }))
+route('GET', '/bank', ({ req }) => {
+  const row = q.bank.get(authed(req, 'player').user.id)
+  return { state: parseBank(row), rev: row?.rev ?? 0, settings: settings() }
+})
 
+// Each save names the revision it was based on. If another window saved in between,
+// the save is refused (409) and the app reloads the latest state, so one window can't
+// silently wipe what another booked. A save without a revision comes from an app
+// loaded before revisions existed and is accepted as before.
 route('PUT', '/bank', ({ req, body }) => {
   const { user } = authed(req, 'player')
   if (!body.state || typeof body.state !== 'object' || !Array.isArray(body.state.accounts)) fail(400, 'Invalid bank state')
   const at = now()
-  tx(() => {
-    q.saveBank.run(user.id, JSON.stringify(body.state), at)
+  return tx(() => {
+    const row = q.bank.get(user.id)
+    const rev = row?.rev ?? 0
+    if (body.rev !== undefined && Number(body.rev) !== rev) fail(409, 'Your account changed in another window.')
+    const old = row ? JSON.parse(row.state) : null
+    if (old && old.version !== body.state.version) q.backupBank.run(user.id, row.state, row.saved_at, at)
+    q.saveBank.run(user.id, JSON.stringify(body.state), at, rev + 1)
     ackApplied(user.id, body.state, at)
+    return { ok: true, rev: rev + 1 }
   })
-  return { ok: true }
 })
 
 /**
@@ -318,9 +331,11 @@ function ackApplied(userId, state, at = now()) {
 
 route('GET', '/sync', ({ req }) => {
   const { user } = authed(req, 'player')
+  const bank = q.bank.get(user.id)
   return {
     notifications: notificationsFor(user),
-    grants: ackApplied(user.id, parseBank(q.bank.get(user.id))).map(grantView),
+    grants: ackApplied(user.id, parseBank(bank)).map(grantView),
+    bankRev: bank?.rev ?? 0,
     unreadTickets: db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE user_id = ? AND unread_player = 1').get(user.id).c,
     settings: settings(),
   }

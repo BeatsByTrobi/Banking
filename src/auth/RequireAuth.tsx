@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import { Passcode } from '../components/Passcode'
 import { Avatar } from '../components/ui'
-import { BankProvider, forfeitOpenBet, loadLocal, saveLocal } from '../store/BankContext'
+import { BankProvider, forfeitOpenBet, loadLocal, saveLocal, type BankControl } from '../store/BankContext'
+import { BankRemoteContext } from '../store/BankRemote'
+import { useToast } from '../components/Toast'
 import { SyncProvider } from '../store/Sync'
 import { api, ApiError, type SiteSettings } from '../lib/api'
 import { STATE_VERSION } from '../data/seed'
@@ -40,21 +42,72 @@ export function Splash({ message = 'Opening your account…' }: { message?: stri
 /** Loads the player's bank: from the server for real players, from this browser for the demo. */
 function BankLoader({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
+  const toast = useToast()
   const [initial, setInitial] = useState<BankState | null>(null)
   const [error, setError] = useState<string>()
   const pending = useRef<BankState | null>(null)
   const timer = useRef<number | undefined>(undefined)
+  // The server revision this window's state is based on, and whether a save is on its way.
+  const rev = useRef(0)
+  const saving = useRef(false)
+  const reloading = useRef(false)
+  const control = useRef<BankControl | null>(null)
+  const channel = useRef<BroadcastChannel | null>(null)
+  const flushRef = useRef<(keepalive?: boolean) => void>(() => {})
 
-  const flush = useCallback((keepalive = false) => {
-    window.clearTimeout(timer.current)
-    const state = pending.current
-    if (!state) return
-    pending.current = null
-    api('PUT', '/bank', { state }, { keepalive }).catch(() => {
-      // Keep it for the next attempt.
-      pending.current ??= state
-    })
-  }, [])
+  /** Swap in the state saved on the server, dropping what this window hasn't saved yet. */
+  const reload = useCallback(async (notice?: string) => {
+    if (reloading.current) return
+    reloading.current = true
+    try {
+      const { state, rev: r } = await api<{ state: BankState | null; rev: number }>('GET', '/bank')
+      if (!state || state.version !== STATE_VERSION) return
+      window.clearTimeout(timer.current)
+      pending.current = null
+      rev.current = r
+      control.current?.replace(migrateState(state))
+      if (notice) toast(notice)
+    } catch {
+      /* the next sync tries again */
+    } finally {
+      reloading.current = false
+    }
+  }, [toast])
+
+  // One save at a time, each based on the revision the last one returned.
+  const flush = useCallback(
+    (keepalive = false) => {
+      window.clearTimeout(timer.current)
+      const state = pending.current
+      if (!state || (saving.current && !keepalive)) return
+      pending.current = null
+      saving.current = true
+      let retryIn = 800
+      api<{ rev: number }>('PUT', '/bank', { state, rev: rev.current }, { keepalive })
+        .then((r) => {
+          rev.current = r.rev
+          channel.current?.postMessage(r.rev)
+        })
+        .catch((e) => {
+          if (e instanceof ApiError && e.status === 409) {
+            pending.current = null
+            return reload('Your account changed in another window. This is the latest; your last change here wasn’t saved.')
+          }
+          if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return logout(e.message)
+          // Keep it for the next attempt.
+          pending.current ??= state
+          retryIn = 5000
+        })
+        .finally(() => {
+          saving.current = false
+          if (pending.current) timer.current = window.setTimeout(() => flushRef.current(), retryIn)
+        })
+    },
+    [reload, logout],
+  )
+  useEffect(() => {
+    flushRef.current = flush
+  }, [flush])
 
   const persist = useCallback(
     (state: BankState) => {
@@ -66,14 +119,35 @@ function BankLoader({ children }: { children: ReactNode }) {
     [user, flush],
   )
 
+  /** Another window saved: load its state, unless this one has changes of its own on the way. */
+  const seen = useCallback(
+    (r: number) => {
+      if (r > rev.current && !pending.current && !saving.current) reload()
+    },
+    [reload],
+  )
+  const remote = useMemo(() => ({ seen }), [seen])
+
   useEffect(() => {
     if (user!.isDemo) {
       setInitial(loadLocal('demo', createSeedState))
       return
     }
-    api<{ state: BankState | null; settings: SiteSettings }>('GET', '/bank')
-      .then(({ state, settings }) => {
-        if (state && state.version === STATE_VERSION) return setInitial(forfeitOpenBet(migrateState(state)))
+    api<{ state: BankState | null; rev: number; settings: SiteSettings }>('GET', '/bank')
+      .then(({ state, rev: r, settings }) => {
+        rev.current = r ?? 0
+        if (state && state.version === STATE_VERSION) {
+          const loaded = forfeitOpenBet(migrateState(state))
+          setInitial(loaded)
+          // Save a forfeited bet right away, so the next load doesn't book it again.
+          if (state.activeBet) {
+            pending.current = loaded
+            flush()
+          }
+          return
+        }
+        if (state && state.version > STATE_VERSION) return setError('A newer version of Trick is out. Reload the page to continue.')
+        // No account yet, or one from an older version (the server keeps a copy of it).
         const fresh = createFreshState(new Date(), settings.startingBalance)
         setInitial(fresh)
         pending.current = fresh
@@ -84,6 +158,18 @@ function BankLoader({ children }: { children: ReactNode }) {
         else setError(e.message)
       })
   }, [user, flush, logout])
+
+  // Windows of the same player tell each other when they saved.
+  useEffect(() => {
+    if (user!.isDemo || typeof BroadcastChannel === 'undefined') return
+    const c = new BroadcastChannel(`trick-bank:${user!.id}`)
+    c.onmessage = (e) => typeof e.data === 'number' && seen(e.data)
+    channel.current = c
+    return () => {
+      channel.current = null
+      c.close()
+    }
+  }, [user, seen])
 
   // Save on the way out.
   useEffect(() => {
@@ -101,9 +187,11 @@ function BankLoader({ children }: { children: ReactNode }) {
   if (error) return <Splash message={error} />
   if (!initial) return <Splash />
   return (
-    <BankProvider initial={initial} persist={persist} fresh={user!.isDemo ? createSeedState : () => createFreshState()}>
-      {children}
-    </BankProvider>
+    <BankRemoteContext.Provider value={remote}>
+      <BankProvider initial={initial} persist={persist} control={control} fresh={user!.isDemo ? createSeedState : () => createFreshState()}>
+        {children}
+      </BankProvider>
+    </BankRemoteContext.Provider>
   )
 }
 
