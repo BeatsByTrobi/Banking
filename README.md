@@ -109,6 +109,10 @@ queries the database with prepared statements only and writes in WAL mode. The o
   belong together. Without the secret nobody can log in.** Both files are created
   readable by the server only (mode 600). A copy taken while the server runs can be
   made safely with `sqlite3 data/trick.db ".backup backup.db"`.
+- **Several windows.** Every save names the revision it started from. A window that
+  saves over a newer revision is refused and loads the latest state instead, and
+  windows in the same browser follow each other right away. A save that replaces a
+  bank of another state version keeps the old one in the `bank_backups` table.
 - **Logins** are rate-limited per account, and every admin action is written to an
   audit log.
 - **Old data:** a `data/db.json` from the first version is imported automatically on

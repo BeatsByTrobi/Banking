@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { migrateState, STATE_VERSION } from '../data/seed'
 import { useToast } from '../components/Toast'
 import { useSite } from './Site'
@@ -20,7 +20,12 @@ export function loadLocal(userId: string, fresh: () => BankState): BankState {
     const raw = localStorage.getItem(storageKey(userId))
     if (raw) {
       const parsed = JSON.parse(raw) as BankState
-      if (parsed.version === STATE_VERSION) return forfeitOpenBet(migrateState(parsed))
+      if (parsed.version === STATE_VERSION) {
+        const loaded = forfeitOpenBet(migrateState(parsed))
+        // Save a forfeit right away, so the next load doesn't book it again.
+        if (parsed.activeBet) saveLocal(userId, loaded)
+        return loaded
+      }
     }
   } catch {
     /* storage unavailable or corrupt — start from the initial state */
@@ -97,20 +102,37 @@ function requireFunds(s: BankState, id: string, amount: number) {
   return a
 }
 
-function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh: () => BankState) {
+/** Lets the loader swap in the state saved on the server (after another window saved). */
+export interface BankControl {
+  replace: (s: BankState) => void
+}
+
+function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh: () => BankState, control?: RefObject<BankControl | null>) {
   const [state, setState] = useState<BankState>(initial)
   // A ref mirrors the latest state so actions can validate synchronously and
   // throw a DemoError the calling UI can show as a friendly message.
   const ref = useRef(state)
 
-  const first = useRef(true)
+  // States that came from storage aren't saved back: the first one and replacements.
+  const loaded = useRef<BankState>(initial)
   useEffect(() => {
-    if (first.current) {
-      first.current = false
-      return
-    }
+    if (state === loaded.current) return
     persist(state)
   }, [state, persist])
+
+  useEffect(() => {
+    if (!control) return
+    control.current = {
+      replace: (s) => {
+        loaded.current = s
+        ref.current = s
+        setState(s)
+      },
+    }
+    return () => {
+      control.current = null
+    }
+  }, [control])
 
   const run = useCallback((fn: (s: BankState) => BankState) => {
     const next = fn(ref.current)
@@ -199,8 +221,10 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
       /** Pay out the hand in play and record its net result. */
       settle(game: CasinoGame, payout: number, detail: string) {
         run((s) => {
-          const staked = s.activeBet?.game === game ? s.activeBet.amount : 0
-          const net = Math.round((payout - staked) * 100) / 100
+          // Only a stake on the table can be paid out. A stray or repeated call, or one
+          // for another game, changes nothing instead of paying out of thin air.
+          if (s.activeBet?.game !== game) return s
+          const net = Math.round((payout - s.activeBet.amount) * 100) / 100
           let next: BankState = { ...adjust(s, 'acc-eur', payout), activeBet: undefined }
           next = addTx(next, { accountId: 'acc-eur', title: GAME_LABEL[game], subtitle: detail, amount: net, currency: 'EUR', category: 'casino', icon: GAME_ICON[game] })
           return next
@@ -360,8 +384,20 @@ function useBankStore(initial: BankState, persist: (s: BankState) => void, fresh
 type Store = ReturnType<typeof useBankStore>
 const BankContext = createContext<Store | null>(null)
 
-export function BankProvider({ initial, persist, fresh, children }: { initial: BankState; persist: (s: BankState) => void; fresh: () => BankState; children: ReactNode }) {
-  const store = useBankStore(initial, persist, fresh)
+export function BankProvider({
+  initial,
+  persist,
+  fresh,
+  control,
+  children,
+}: {
+  initial: BankState
+  persist: (s: BankState) => void
+  fresh: () => BankState
+  control?: RefObject<BankControl | null>
+  children: ReactNode
+}) {
+  const store = useBankStore(initial, persist, fresh, control)
   const toast = useToast()
   const { settings, online } = useSite()
   const { payUitkering } = store.actions

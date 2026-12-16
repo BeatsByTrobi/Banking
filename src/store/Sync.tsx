@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { api, ApiError, type Grant, type ServerNotification } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
 import { useBank } from './BankContext'
+import { useBankRemote } from './BankRemote'
 import { useToast } from '../components/Toast'
 import { money } from '../lib/format'
 
@@ -24,6 +25,7 @@ const SyncContext = createContext<SyncCtx>({ notifications: [], unread: 0, unrea
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
   const { actions } = useBank()
+  const remote = useBankRemote()
   const toast = useToast()
   const [notifications, setNotifications] = useState<ServerNotification[]>([])
   const [unreadTickets, setUnreadTickets] = useState(0)
@@ -34,8 +36,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!server) return
     try {
-      const data = await api<{ notifications: ServerNotification[]; grants: Grant[]; unreadTickets: number }>('GET', '/sync')
+      const data = await api<{ notifications: ServerNotification[]; grants: Grant[]; unreadTickets: number; bankRev?: number }>('GET', '/sync')
       setUnreadTickets(data.unreadTickets ?? 0)
+      if (typeof data.bankRev === 'number') remote.seen(data.bankRev)
       // Toast anything new since the last poll (not on the very first load).
       if (seen.current) for (const n of data.notifications) if (!seen.current.has(n.id) && !n.read) toast(n.title)
       seen.current = new Set(data.notifications.map((n) => n.id))
@@ -52,7 +55,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) logout(e.message)
     }
-  }, [server, actions, toast, logout])
+  }, [server, actions, remote, toast, logout])
 
   useEffect(() => {
     if (!server) return

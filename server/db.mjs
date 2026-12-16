@@ -186,10 +186,19 @@ for (const [table, column, type] of [
   ['grants', 'meta', 'TEXT'],
   ['grants', 'acked_at', 'TEXT'],
   ['grants', 'by_id', 'TEXT'],
+  ['banks', 'rev', 'INTEGER NOT NULL DEFAULT 0'],
 ]) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
 }
 db.exec('CREATE INDEX IF NOT EXISTS idx_grants_created ON grants(created_at)')
+// A player's previous bank, kept whenever a save replaces it with another state version.
+db.exec(`CREATE TABLE IF NOT EXISTS bank_backups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  state TEXT NOT NULL,
+  saved_at TEXT NOT NULL,
+  replaced_at TEXT NOT NULL
+)`)
 
 /** Run several statements atomically. */
 export function tx(fn) {

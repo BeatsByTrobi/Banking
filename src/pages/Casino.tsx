@@ -66,6 +66,14 @@ function Blackjack() {
   const [result, setResult] = useState<{ outcome: BlackjackOutcome; payout: number } | null>(null)
   const [error, setError] = useState<string>()
 
+  // Leaving the table while it's your turn forfeits the hand, as closing the page does.
+  // Once the dealer plays, the hand finishes by itself.
+  const phaseRef = useRef(phase)
+  useEffect(() => {
+    phaseRef.current = phase
+  }, [phase])
+  useEffect(() => () => void (phaseRef.current === 'player' && actions.settle('blackjack', 0, 'Hand abandoned')), [actions])
+
   const draw = () => {
     if (shoe.current.length < 60) shoe.current = newShoe()
     return shoe.current.pop()!
@@ -257,10 +265,13 @@ function Slots() {
     timers.current = []
     setResult(null)
     setStopped([false, false, false])
-    shuffle.current = window.setInterval(() => setReels((r) => r.map(() => SLOT_SYMBOLS[randomInt(SLOT_SYMBOLS.length)])), 90)
+    // Reels that have landed keep their symbol; only the ones still turning shuffle.
+    let landed = 0
+    shuffle.current = window.setInterval(() => setReels((r) => r.map((_, j) => (j < landed ? final[j] : SLOT_SYMBOLS[randomInt(SLOT_SYMBOLS.length)]))), 90)
     ;[700, 1100, 1500].forEach((ms, i) =>
       timers.current.push(
         window.setTimeout(() => {
+          landed = i + 1
           setReels((r) => r.map((s, j) => (j <= i ? final[j] : s)))
           setStopped((st) => st.map((s, j) => (j <= i ? true : s)))
           if (i === 2) {
